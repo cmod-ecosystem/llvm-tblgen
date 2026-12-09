@@ -47,13 +47,12 @@ the tree it configures). To build with CMake, use upstream llvm-project.
 
 ## Building with cmod
 
-The cmod manifests are added in later commits.
-
 - **The repository root is the package a consumer depends on.** It is the
-  `llvm-tblgen` binary, because a git dependency can only name a repository's root
-  package (planned).
-- **The libraries are path sub-packages of it**, one per LLVM library, each a
-  `cmod.toml` in the library's own directory:
+  `llvm-tblgen` binary (`cmod.toml`, CMake's 44 files), because a git dependency
+  can only name a repository's root package.
+- **The libraries are path sub-packages of it**, one per LLVM library or
+  generator target, each a `cmod.toml` in the directory of the CMake file that
+  defines it:
 
   | Package | Manifest | LLVM target | State |
   |---|---|---|---|
@@ -64,7 +63,9 @@ The cmod manifests are added in later commits.
   | `llvm-tablegen` | `llvm/lib/TableGen/cmod.toml` | LLVMTableGen | done |
   | `llvm-tablegen-basic` | `llvm/utils/TableGen/Basic/cmod.toml` | LLVMTableGenBasic (a static library here, an object library in CMake) | done |
   | `llvm-min-tblgen` | `llvm/utils/TableGen/cmod.toml` | `llvm-min-tblgen`, a binary built from 7 of the files in its directory | done |
-  | CodeGenTypes, TableGen Common | | | planned |
+  | `llvm-codegentypes` | `llvm/lib/CodeGenTypes/cmod.toml` | LLVMCodeGenTypes, and `vt_gen` (`GenVT.inc`) | done |
+  | `llvm-tablegen-common` | `llvm/utils/TableGen/Common/cmod.toml` | LLVMTableGenCommon (a static library here, an object library in CMake) | done |
+  | `llvm-intrinsics-gen` | `llvm/include/llvm/IR/cmod.toml` | `intrinsics_gen`: the IR headers, no sources | done |
 
 - **`llvm-headers` renders the configure-time headers** from the upstream templates
   in `llvm/include/llvm/Config`, with `[configure]` and
@@ -84,20 +85,35 @@ The cmod manifests are added in later commits.
   from cmod's release profile. A debug build has assertions and
   `LLVM_ENABLE_ABI_BREAKING_CHECKS`, as CMake's Debug build has. CMake's warning
   flags are not used.
-- **CodeGenTypes will run `llvm-min-tblgen -gen-vt`** as a `[[generate]]` step to
-  produce `llvm/CodeGen/GenVT.inc`. This is the only TableGen output that building
-  `llvm-tblgen` needs.
+- **TableGen outputs are `[[generate]]` tool steps** (ADR 0006) that run
+  `llvm-min-tblgen`, a `[build-dependencies]` entry built for the host in release,
+  with CMake's arguments and a depfile. Of the 22 runs `ninja llvm-tblgen` makes,
+  `llvm-codegentypes` makes one (`-gen-vt`, `llvm/CodeGen/GenVT.inc`, the only
+  output `llvm-tblgen`'s sources include), and `llvm-intrinsics-gen` the other 21
+  (`Attributes.inc`, `IntrinsicImpl.inc`, `IntrinsicEnums.inc` and the 18
+  `Intrinsics<Target>.h`). The root depends on `llvm-intrinsics-gen` only because
+  CMake's `llvm-tblgen` depends on `intrinsics_gen`. The steps leave out CMake's
+  `--write-if-changed` (cmod installs an output only when it changed) and its
+  `-I build/include` (no `.td` file includes a generated file). Their outputs are
+  byte-identical to CMake's. They run on the user's machine: a consumer of this
+  repository as a git dependency must list it in `[security] build_tools`.
 - **Platform differences** go in `[target.'cfg(...)'.build]` blocks. For example, on
   macOS `llvm-support` adds `-include sys/resource.h`, which LLVM 19's
   `CrashRecoveryContext.cpp` needs with the macOS 27 SDK.
 
 A package that links `llvm-support` must also list `llvm-headers`, `llvm-demangle`
 and `llvm-support-blake3` as dependencies. cmod 0.1.0-alpha.10 links and includes
-only a binary's direct path dependencies. `llvm-min-tblgen` therefore lists all six
-library packages it needs. cmod also compiles a package once for each path spelling
-it is reached by (`lib/Support` and `lib/TableGen/../Support` are two), so a clean
-build of `llvm-min-tblgen` compiles LLVMSupport four times; the result is the same. It should also use `-fno-rtti` and
-`-fno-exceptions`, as `llvm-config --cxxflags` would give it.
+only a binary's direct path dependencies, so `llvm-min-tblgen` lists all six library
+packages it needs and the root all nine. A C++ package that links these libraries
+should also use `-fno-rtti` and `-fno-exceptions`, as `llvm-config --cxxflags`
+would give it.
+
+cmod 0.1.0-alpha.10 also builds a package once for each path spelling it is
+reached by (`lib/Support` and `lib/TableGen/../Support` are two). The result is
+correct, but a clean build of the root compiles LLVMSupport many times, for the
+target and again for the host tool, and a second build relinks every spelling's
+archive (it compiles nothing only because the units come back from cmod's
+artifact cache).
 
 Once the manifests are in place, a C++ package can use the tool as a host build
 dependency:
@@ -117,7 +133,8 @@ cmod build --release
 
 Each library package also builds on its own, for example
 `cd llvm/lib/Support && cmod build --release`, and so does `llvm-min-tblgen`
-(`cd llvm/utils/TableGen && cmod build --release`). `llvm-headers` has no sources, and
+(`cd llvm/utils/TableGen && cmod build --release`). `llvm-intrinsics-gen` has
+no sources either, so it builds only as a dependency. `llvm-headers` has no sources, and
 cmod 0.1.0-alpha.10 refuses to build it as the root package. It builds as a
 dependency of any of the others.
 
