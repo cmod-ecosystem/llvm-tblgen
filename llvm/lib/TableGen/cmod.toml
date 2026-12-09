@@ -1,0 +1,33 @@
+# LLVMTableGen (llvm/lib/TableGen/CMakeLists.txt): the TableGen language,
+# its records and the backend driver; the twelve .cpp files here.
+
+[package]
+name = "llvm-tablegen"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+[dependencies]
+llvm-headers = { path = "../.." }
+llvm-support = { path = "../Support" }
+
+# LLVM's own compile flags that change the code (HandleLLVMOptions.cmake),
+# as in llvm-demangle.
+[build]
+type = "static-lib"
+sources = ["."]
+exclude = ["build/*"]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+[target.'cfg(profile = "release")'.build]
+extra_flags = ["-O3"]
