@@ -1,0 +1,60 @@
+# LLVMCodeGenTypes (llvm/lib/CodeGenTypes/CMakeLists.txt): LowLevelType.cpp,
+# the MVT and LLT types. MVT's values come from llvm/CodeGen/GenVT.inc,
+# which llvm-min-tblgen writes from ValueTypes.td.
+#
+# CMake writes GenVT.inc in its own target, vt_gen
+# (llvm/include/llvm/CodeGen/CMakeLists.txt), which LLVMCodeGenTypes and
+# LLVMTableGenCommon depend on. Here this package runs that step: whatever
+# includes MachineValueType.h depends on this package, and gets the header
+# from it as it gets a template output.
+
+[package]
+name = "llvm-codegentypes"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+# LINK_COMPONENTS Support.
+[dependencies]
+llvm-headers = { path = "../.." }
+llvm-support = { path = "../Support" }
+
+[build-dependencies]
+llvm-min-tblgen = { path = "../../utils/TableGen" }
+
+# CMake's command (TableGen.cmake), from its build directory:
+#   llvm-min-tblgen -gen-vt -I llvm/include/llvm/CodeGen -I build/include
+#     -I llvm/include llvm/include/llvm/CodeGen/ValueTypes.td
+#     --write-if-changed -o include/llvm/CodeGen/GenVT.inc -d <output>.d
+# Two arguments are left out: --write-if-changed, because cmod installs an
+# output only when its content changed; and -I build/include (the generated
+# headers), because no .td file includes a generated file. ValueTypes.td is
+# llvm-headers' file, so it is named through {dep:llvm-headers}.
+[[generate]]
+tool = "llvm-min-tblgen"
+args = ["-gen-vt", "-I", "{dep:llvm-headers}/include/llvm/CodeGen",
+        "-I", "{dep:llvm-headers}/include",
+        "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/include/llvm/CodeGen/ValueTypes.td"]
+outputs = ["llvm/CodeGen/GenVT.inc"]
+depfile = true
+
+# LLVM's own compile flags that change the code (HandleLLVMOptions.cmake),
+# as in llvm-demangle.
+[build]
+type = "static-lib"
+sources = ["LowLevelType.cpp"]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+[target.'cfg(profile = "release")'.build]
+extra_flags = ["-O3"]
