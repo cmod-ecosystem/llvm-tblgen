@@ -101,19 +101,17 @@ the tree it configures). To build with CMake, use upstream llvm-project.
   macOS `llvm-support` adds `-include sys/resource.h`, which LLVM 19's
   `CrashRecoveryContext.cpp` needs with the macOS 27 SDK.
 
-A package that links `llvm-support` must also list `llvm-headers`, `llvm-demangle`
-and `llvm-support-blake3` as dependencies. cmod 0.1.0-alpha.10 links and includes
-only a binary's direct path dependencies, so `llvm-min-tblgen` lists all six library
-packages it needs and the root all nine. A C++ package that links these libraries
-should also use `-fno-rtti` and `-fno-exceptions`, as `llvm-config --cxxflags`
-would give it.
+`llvm-min-tblgen` lists all six library packages it needs and the root all nine,
+although cmod 0.1.0-alpha.11 and later link and include a path dependency's own
+path dependencies: 0.1.0-alpha.10 linked only a binary's direct ones. A C++
+package that links these libraries should also use `-fno-rtti` and
+`-fno-exceptions`, as `llvm-config --cxxflags` would give it.
 
-cmod 0.1.0-alpha.10 also builds a package once for each path spelling it is
-reached by (`lib/Support` and `lib/TableGen/../Support` are two). The result is
-correct, but a clean build of the root compiles LLVMSupport many times, for the
-target and again for the host tool, and a second build relinks every spelling's
-archive (it compiles nothing only because the units come back from cmod's
-artifact cache).
+Use cmod 0.1.0-alpha.11 or later. It builds each package once per build: a clean
+build of the root compiles 416 units (LLVMSupport and the other libraries once for
+the target and once for the host tool), and a second build compiles and links
+nothing. 0.1.0-alpha.10 builds correctly too, but compiles a package once for each
+path spelling it is reached by, about 2,400 units, and relinks on every build.
 
 A C++ package can use the tool as a host build dependency. A fetched tool runs
 only with your consent, so list the repository in `[security] build_tools` too:
@@ -137,7 +135,7 @@ build_tools = ["https://github.com/cmod-ecosystem/llvm-tblgen"]
 The cmod manifests are on the `cmod-support` branch. `main` holds only the
 unmodified upstream import and this README.
 
-To build it directly, use LLVM Clang with its `clang-scan-deps`, or GCC 14. Apple clang
+To build it directly, use LLVM Clang with its `clang-scan-deps`. Apple clang
 cannot build C++20 modules:
 
 ```sh
@@ -145,18 +143,23 @@ export CXX=/path/to/clang++ SCAN_DEPS=/path/to/clang-scan-deps
 cmod build --release
 ```
 
+To build with GCC 14, add `compiler = "gcc"` to `[toolchain]` in the root
+`cmod.toml` (the libraries build with the root's compiler) and set `CXX=g++-14`.
+
 Each library package also builds on its own, for example
 `cd llvm/lib/Support && cmod build --release`, and so does `llvm-min-tblgen`
-(`cd llvm/utils/TableGen && cmod build --release`). `llvm-intrinsics-gen` has
-no sources either, so it builds only as a dependency. `llvm-headers` has no sources, and
-cmod 0.1.0-alpha.10 refuses to build it as the root package. It builds as a
-dependency of any of the others.
+(`cd llvm/utils/TableGen && cmod build --release`). `llvm-headers` and
+`llvm-intrinsics-gen` have no sources: with cmod 0.1.0-alpha.11 or later they
+build on their own too, generating their headers.
 
 Targets:
 
-- macOS arm64.
-- Linux x86-64 with Clang 17+ or GCC 14 (planned).
+- macOS arm64 with LLVM Clang.
+- Linux x86-64 with Clang 18 or GCC 14.
 - Windows is out of scope for now.
+
+CI (`.github/workflows/check.yml`) builds each of these with the released cmod,
+runs `cmod/check.sh`, and checks that a second build does nothing.
 
 ## Checking the result
 
