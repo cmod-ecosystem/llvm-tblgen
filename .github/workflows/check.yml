@@ -30,6 +30,7 @@ jobs:
             os: ubuntu-24.04
             cxx: g++-14
             packages: g++-14
+            compiler: gcc
           - name: macOS arm64, LLVM Clang
             os: macos-latest
             brew: llvm
@@ -50,10 +51,20 @@ jobs:
       - name: Install cmod
         env:
           CMOD_VERSION: ${{ inputs.cmod_version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # The newest cmod release, asked for with this job's token: the
+          # installer's unauthenticated lookup shares the runners' rate limit.
+          version=${CMOD_VERSION:-$(gh release list -R satishbabariya/cmod -L 20 \
+            --json tagName -q '.[].tagName' | grep -E '^v[0-9]' | head -1)}
           curl -fsSL https://raw.githubusercontent.com/satishbabariya/cmod/main/install.sh \
-            | sh -s -- ${CMOD_VERSION:+--version "$CMOD_VERSION"}
+            | sh -s -- --version "$version"
           echo "$HOME/.cmod/bin" >> "$GITHUB_PATH"
+      - name: Build with GCC
+        if: matrix.compiler == 'gcc'
+        # cmod builds with the compiler `[toolchain]` names; the path
+        # dependencies build with the root's.
+        run: sed -i 's/^cxx_standard = "17"$/cxx_standard = "17"\ncompiler = "gcc"/' cmod.toml && grep -A2 '^\[toolchain\]' cmod.toml
       - run: cmod --version && "$CXX" --version
       - name: Build llvm-tblgen
         run: cmod --locked build --release
