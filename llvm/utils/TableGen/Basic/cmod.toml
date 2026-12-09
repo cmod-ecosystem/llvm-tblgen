@@ -1,0 +1,40 @@
+# LLVMTableGenBasic (llvm/utils/TableGen/Basic/CMakeLists.txt): the two
+# .cpp files here, the only TableGen backend support llvm-min-tblgen links.
+# It does not use ValueTypes, so it needs no generated GenVT.inc.
+#
+# CMake builds it as an object library linked into llvm-min-tblgen and
+# llvm-tblgen; here it is a static library. It registers no backends, so
+# nothing depends on all of its objects being linked.
+
+[package]
+name = "llvm-tablegen-basic"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+[dependencies]
+llvm-headers = { path = "../../.." }
+llvm-support = { path = "../../../lib/Support" }
+llvm-tablegen = { path = "../../../lib/TableGen" }
+
+# include_dirs: CMake gives users llvm/utils/TableGen as an include
+# directory, so that they include these headers as "Basic/*.h".
+[build]
+type = "static-lib"
+sources = ["."]
+exclude = ["build/*"]
+include_dirs = [".."]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+[target.'cfg(profile = "release")'.build]
+extra_flags = ["-O3"]
