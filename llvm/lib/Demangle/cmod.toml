@@ -1,0 +1,34 @@
+# LLVMDemangle (llvm/lib/Demangle/CMakeLists.txt): the six .cpp files here.
+
+[package]
+name = "llvm-demangle"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+[dependencies]
+llvm-headers = { path = "../.." }
+
+# LLVM's own compile flags that change the code (HandleLLVMOptions.cmake):
+# no exceptions or RTTI, unwind tables, the C99 macros in C++ and hidden
+# inline functions. NDEBUG comes from cmod's release profile, as CMake's
+# Release gives it; CMake's warning flags are left out.
+[build]
+type = "static-lib"
+sources = ["."]
+exclude = ["build/*"]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+# CMake's Release is -O3; cmod's release profile is -O2.
+[target.'cfg(profile = "release")'.build]
+extra_flags = ["-O3"]
