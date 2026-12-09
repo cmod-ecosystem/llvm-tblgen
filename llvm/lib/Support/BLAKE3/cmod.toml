@@ -1,0 +1,48 @@
+# LLVMSupportBlake3 (llvm/lib/Support/BLAKE3/CMakeLists.txt): BLAKE3's C
+# sources, plus its x86-64 assembly (ADR 0005), chosen as LLVM chooses it.
+# LLVM archives these objects into libLLVMSupport.a; here they are their own
+# archive, which llvm-support depends on.
+
+[package]
+name = "llvm-support-blake3"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception AND (CC0-1.0 OR Apache-2.0)"
+
+[toolchain]
+cxx_standard = "17"
+
+[dependencies]
+llvm-headers = { path = "../../.." }
+
+# LLVM builds blake3.c, blake3_dispatch.c, blake3_portable.c and
+# blake3_neon.c (which guards its body with BLAKE3_USE_NEON), never the
+# intrinsics files. These are C: of LLVM's flags only the defines apply.
+[build]
+type = "static-lib"
+sources = ["."]
+exclude = ["build/*", "blake3_sse2.c", "blake3_sse41.c", "blake3_avx2.c", "blake3_avx512.c"]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+]
+
+[target.'cfg(profile = "release")'.build]
+extra_flags = ["-O3"]
+
+# `disable_blake3_x86_simd`: no x86-64 assembly, so no x86 SIMD paths.
+[target.'cfg(not(target_arch = "x86_64"))'.build]
+extra_flags = ["-DBLAKE3_NO_AVX512", "-DBLAKE3_NO_AVX2",
+               "-DBLAKE3_NO_SSE41", "-DBLAKE3_NO_SSE2"]
+
+# `if (MSVC)`.
+[target.'cfg(all(target_arch = "x86_64", compiler = "msvc"))'.build]
+assembly = ["blake3_*_x86-64_windows_msvc.asm"]
+
+# `elseif(WIN32 OR CYGWIN)`: MinGW, Cygwin, and Clang for windows-msvc.
+[target.'cfg(all(target_arch = "x86_64", not(compiler = "msvc"), any(windows, target_os = "cygwin")))'.build]
+assembly = ["blake3_*_x86-64_windows_gnu.S"]
+
+# Everything else on x86-64: Linux, macOS, the BSDs.
+[target.'cfg(all(target_arch = "x86_64", not(any(compiler = "msvc", windows, target_os = "cygwin"))))'.build]
+assembly = ["blake3_*_x86-64_unix.S"]
