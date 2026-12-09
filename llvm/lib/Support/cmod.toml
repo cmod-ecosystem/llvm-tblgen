@@ -1,0 +1,43 @@
+# LLVMSupport (llvm/lib/Support/CMakeLists.txt): every .cpp and .c file
+# here, Unix/*.inc and Windows/*.inc included by them. BLAKE3/ is its own
+# package; rpmalloc/ is only built for Windows with LLVM_ENABLE_RPMALLOC.
+
+[package]
+name = "llvm-support"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+[dependencies]
+llvm-headers = { path = "../.." }
+llvm-demangle = { path = "../Demangle" }
+llvm-support-blake3 = { path = "BLAKE3" }
+
+# LLVM's own compile flags that change the code (HandleLLVMOptions.cmake),
+# as in llvm-demangle. The five regex .c files get them too: cmod has no
+# per-language flags, and Clang ignores the C++-only ones for C.
+[build]
+type = "static-lib"
+sources = ["."]
+exclude = ["build/*", "BLAKE3/*", "rpmalloc/*"]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+[target.'cfg(profile = "release")'.build]
+extra_flags = ["-O3"]
+
+# LLVM 19's CrashRecoveryContext.cpp uses PRIO_DARWIN_THREAD without
+# including <sys/resource.h>, which the macOS 27 SDK no longer includes for
+# it. Sources stay unmodified; cmod has no per-file flags, so the whole
+# package gets the include, which changes nothing else.
+[target.'cfg(target_os = "macos")'.build]
+extra_flags = ["-include", "sys/resource.h"]
