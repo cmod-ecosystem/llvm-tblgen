@@ -61,7 +61,10 @@ The cmod manifests are added in later commits.
   | `llvm-demangle` | `llvm/lib/Demangle/cmod.toml` | LLVMDemangle | done |
   | `llvm-support-blake3` | `llvm/lib/Support/BLAKE3/cmod.toml` | LLVMSupportBlake3, with the x86-64 assembly | done |
   | `llvm-support` | `llvm/lib/Support/cmod.toml` | LLVMSupport | done |
-  | TableGen, CodeGenTypes, TableGen Basic and Common, `llvm-min-tblgen` | | | planned |
+  | `llvm-tablegen` | `llvm/lib/TableGen/cmod.toml` | LLVMTableGen | done |
+  | `llvm-tablegen-basic` | `llvm/utils/TableGen/Basic/cmod.toml` | LLVMTableGenBasic (a static library here, an object library in CMake) | done |
+  | `llvm-min-tblgen` | `llvm/utils/TableGen/cmod.toml` | `llvm-min-tblgen`, a binary built from 7 of the files in its directory | done |
+  | CodeGenTypes, TableGen Common | | | planned |
 
 - **`llvm-headers` renders the configure-time headers** from the upstream templates
   in `llvm/include/llvm/Config`, with `[configure]` and
@@ -90,7 +93,10 @@ The cmod manifests are added in later commits.
 
 A package that links `llvm-support` must also list `llvm-headers`, `llvm-demangle`
 and `llvm-support-blake3` as dependencies. cmod 0.1.0-alpha.10 links and includes
-only a binary's direct path dependencies. It should also use `-fno-rtti` and
+only a binary's direct path dependencies. `llvm-min-tblgen` therefore lists all six
+library packages it needs. cmod also compiles a package once for each path spelling
+it is reached by (`lib/Support` and `lib/TableGen/../Support` are two), so a clean
+build of `llvm-min-tblgen` compiles LLVMSupport four times; the result is the same. It should also use `-fno-rtti` and
 `-fno-exceptions`, as `llvm-config --cxxflags` would give it.
 
 Once the manifests are in place, a C++ package can use the tool as a host build
@@ -110,7 +116,8 @@ cmod build --release
 ```
 
 Each library package also builds on its own, for example
-`cd llvm/lib/Support && cmod build --release`. `llvm-headers` has no sources, and
+`cd llvm/lib/Support && cmod build --release`, and so does `llvm-min-tblgen`
+(`cd llvm/utils/TableGen && cmod build --release`). `llvm-headers` has no sources, and
 cmod 0.1.0-alpha.10 refuses to build it as the root package. It builds as a
 dependency of any of the others.
 
