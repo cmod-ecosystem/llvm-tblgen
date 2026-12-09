@@ -1,0 +1,7 @@
+# cmod's build output, in the root package and in every path sub-package.
+build/
+compile_commands.json
+
+# The path sub-packages under llvm/ are locked by the root package's
+# cmod.lock. A lock written by building one of them on its own is not kept.
+/llvm/**/cmod.lock

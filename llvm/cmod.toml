@@ -1,0 +1,332 @@
+# LLVM's own headers: llvm/include, plus the headers LLVM's CMake writes at
+# configure time from the templates in include/llvm/Config, rendered by cmod
+# (ADR 0003). Every LLVM library package in this repository depends on this
+# one; it has no sources of its own.
+#
+# The [configure] values are what CMake 4 sets for LLVM 19.1.7 configured
+# with -DCMAKE_BUILD_TYPE=Release -DLLVM_TARGETS_TO_BUILD=AArch64 and zlib,
+# zstd and libxml2 off, on macOS 27 arm64. The headers cmod renders from them
+# are byte-identical to CMake's, except that the triples carry no OS version
+# (see the macOS blocks below). The Linux values are derived from
+# llvm/cmake/config-ix.cmake for glibc; they have not been compared with a
+# CMake run.
+
+[package]
+name = "llvm-headers"
+version = "19.1.7"
+description = "LLVM 19.1.7 headers and configured llvm/Config headers"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+# No sources (there is no llvm/src): the package only exports include
+# directories, its own and the generated one.
+[build]
+type = "static-lib"
+include_dirs = ["include"]
+
+[[generate]]
+template = "include/llvm/Config/config.h.cmake"
+output = "llvm/Config/config.h"
+
+[[generate]]
+template = "include/llvm/Config/llvm-config.h.cmake"
+output = "llvm/Config/llvm-config.h"
+
+[[generate]]
+template = "include/llvm/Config/abi-breaking.h.cmake"
+output = "llvm/Config/abi-breaking.h"
+
+[[generate]]
+template = "include/llvm/Config/Targets.def.in"
+output = "llvm/Config/Targets.def"
+
+[[generate]]
+template = "include/llvm/Config/AsmPrinters.def.in"
+output = "llvm/Config/AsmPrinters.def"
+
+[[generate]]
+template = "include/llvm/Config/AsmParsers.def.in"
+output = "llvm/Config/AsmParsers.def"
+
+[[generate]]
+template = "include/llvm/Config/Disassemblers.def.in"
+output = "llvm/Config/Disassemblers.def"
+
+[[generate]]
+template = "include/llvm/Config/TargetMCAs.def.in"
+output = "llvm/Config/TargetMCAs.def"
+
+[[generate]]
+template = "include/llvm/Config/TargetExegesis.def.in"
+output = "llvm/Config/TargetExegesis.def"
+
+# LLVM writes VCSRevision.h with a CMake script
+# (cmake/modules/GenerateVersionFromVCS.cmake), not from a template, so this
+# template is not upstream: cmod/VCSRevision.h.in gives the script's output.
+[[generate]]
+template = "cmod/VCSRevision.h.in"
+output = "llvm/Support/VCSRevision.h"
+
+# Every variable the templates use whose value does not depend on the
+# platform. These are the POSIX values: there is no Windows configuration,
+# and a Windows build stops naming the variables only the platform blocks
+# below set.
+[configure]
+# The upstream commit, for VCSRevision.h (LLVM_FORCE_VC_REVISION and
+# LLVM_FORCE_VC_REPOSITORY in CMake).
+LLVM_REVISION = "cd708029e0b2869e80abe31ddb175f7c35361f90"
+LLVM_REPOSITORY = "https://github.com/llvm/llvm-project.git"
+
+# The *.def files list the targets LLVM is built for, one macro per line,
+# as llvm/CMakeLists.txt appends them: AArch64 only (it has no MCA library).
+LLVM_ENUM_TARGETS = "LLVM_TARGET(AArch64)\n"
+LLVM_ENUM_ASM_PRINTERS = "LLVM_ASM_PRINTER(AArch64)\n"
+LLVM_ENUM_ASM_PARSERS = "LLVM_ASM_PARSER(AArch64)\n"
+LLVM_ENUM_DISASSEMBLERS = "LLVM_DISASSEMBLER(AArch64)\n"
+LLVM_ENUM_TARGETMCAS = ""
+LLVM_ENUM_EXEGESIS = "LLVM_EXEGESIS(AArch64)\n"
+
+# config.h
+BUG_REPORT_URL = "https://github.com/llvm/llvm-project/issues/"
+ENABLE_BACKTRACES = true
+ENABLE_CRASH_OVERRIDES = true
+LLVM_ENABLE_CRASH_DUMPS = false
+LLVM_WINDOWS_PREFER_FORWARD_SLASH = false
+HAVE_BACKTRACE = "TRUE"
+BACKTRACE_HEADER = "execinfo.h"
+HAVE_CRASHREPORTERCLIENT_H = false
+HAVE_DECL_FE_ALL_EXCEPT = true
+HAVE_DECL_FE_INEXACT = true
+HAVE_DECL_STRERROR_S = false
+HAVE_DLFCN_H = true
+HAVE_DLOPEN = true
+HAVE_DLADDR = true
+HAVE_REGISTER_FRAME = true
+HAVE_DEREGISTER_FRAME = true
+HAVE_ERRNO_H = true
+HAVE_FCNTL_H = true
+HAVE_FENV_H = true
+HAVE_FFI_CALL = false
+HAVE_FFI_FFI_H = false
+HAVE_FFI_H = false
+HAVE_FUTIMENS = true
+HAVE_FUTIMES = true
+HAVE_GETPAGESIZE = true
+HAVE_GETRLIMIT = true
+HAVE_GETRUSAGE = true
+HAVE_ISATTY = true
+HAVE_LIBPFM = false
+LIBPFM_HAS_FIELD_CYCLES = false
+HAVE_LIBPSAPI = false
+HAVE_LIBPTHREAD = true
+HAVE_PTHREAD_GETNAME_NP = true
+HAVE_PTHREAD_SETNAME_NP = true
+HAVE_MALLCTL = false
+HAVE_POSIX_SPAWN = true
+HAVE_PREAD = true
+HAVE_PTHREAD_H = true
+HAVE_PTHREAD_MUTEX_LOCK = true
+HAVE_PTHREAD_RWLOCK_INIT = true
+HAVE_SBRK = true
+HAVE_SETENV = true
+HAVE_SETRLIMIT = true
+HAVE_SIGNAL_H = true
+HAVE_STRERROR_R = true
+HAVE_SYSCONF = true
+HAVE_SYS_IOCTL_H = true
+HAVE_SYS_MMAN_H = true
+HAVE_SYS_PARAM_H = true
+HAVE_SYS_RESOURCE_H = true
+HAVE_SYS_STAT_H = true
+HAVE_SYS_TIME_H = true
+HAVE_SYS_TYPES_H = true
+HAVE_TERMIOS_H = true
+HAVE_UNISTD_H = true
+HAVE_VALGRIND_VALGRIND_H = false
+HAVE__ALLOCA = false
+HAVE__CHSIZE_S = false
+HAVE__UNWIND_BACKTRACE = true
+HAVE___ALLOCA = false
+HAVE___ASHLDI3 = false
+HAVE___ASHRDI3 = false
+HAVE___CHKSTK = false
+HAVE___CHKSTK_MS = false
+HAVE___CMPDI2 = false
+HAVE___DIVDI3 = false
+HAVE___FIXDFDI = false
+HAVE___FIXSFDI = false
+HAVE___FLOATDIDF = false
+HAVE___LSHRDI3 = false
+HAVE___MAIN = false
+HAVE___MODDI3 = false
+HAVE___UDIVDI3 = false
+HAVE___UMODDI3 = false
+HAVE____CHKSTK = false
+HAVE____CHKSTK_MS = false
+HOST_LINK_VERSION = false
+LLVM_TARGET_TRIPLE_ENV = false
+LLVM_VERSION_PRINTER_SHOW_HOST_TARGET_INFO = true
+LLVM_VERSION_PRINTER_SHOW_BUILD_CONFIG = true
+LLVM_ENABLE_LIBXML2 = false
+PACKAGE_BUGREPORT = "https://github.com/llvm/llvm-project/issues/"
+PACKAGE_NAME = "LLVM"
+PACKAGE_STRING = "LLVM 19.1.7"
+PACKAGE_VERSION = "19.1.7"
+PACKAGE_VENDOR = false
+stricmp = false
+strdup = false
+LLVM_GISEL_COV_ENABLED = false
+LLVM_GISEL_COV_PREFIX = false
+LLVM_SUPPORT_XCODE_SIGNPOSTS = false
+HAVE_BUILTIN_THREAD_POINTER = true
+
+# llvm-config.h
+LLVM_ENABLE_DUMP = false
+LLVM_ENABLE_THREADS = true
+LLVM_HAS_ATOMICS = true
+LLVM_HAS_AARCH64_TARGET = true
+LLVM_HAS_AMDGPU_TARGET = false
+LLVM_HAS_ARC_TARGET = false
+LLVM_HAS_ARM_TARGET = false
+LLVM_HAS_AVR_TARGET = false
+LLVM_HAS_BPF_TARGET = false
+LLVM_HAS_CSKY_TARGET = false
+LLVM_HAS_DIRECTX_TARGET = false
+LLVM_HAS_HEXAGON_TARGET = false
+LLVM_HAS_LANAI_TARGET = false
+LLVM_HAS_LOONGARCH_TARGET = false
+LLVM_HAS_M68K_TARGET = false
+LLVM_HAS_MIPS_TARGET = false
+LLVM_HAS_MSP430_TARGET = false
+LLVM_HAS_NVPTX_TARGET = false
+LLVM_HAS_POWERPC_TARGET = false
+LLVM_HAS_RISCV_TARGET = false
+LLVM_HAS_SPARC_TARGET = false
+LLVM_HAS_SPIRV_TARGET = false
+LLVM_HAS_SYSTEMZ_TARGET = false
+LLVM_HAS_VE_TARGET = false
+LLVM_HAS_WEBASSEMBLY_TARGET = false
+LLVM_HAS_X86_TARGET = false
+LLVM_HAS_XCORE_TARGET = false
+LLVM_HAS_XTENSA_TARGET = false
+LLVM_ON_UNIX = true
+LLVM_USE_INTEL_JITEVENTS = false
+LLVM_USE_OPROFILE = false
+LLVM_USE_PERF = false
+LLVM_VERSION_MAJOR = 19
+LLVM_VERSION_MINOR = 1
+LLVM_VERSION_PATCH = 7
+LLVM_FORCE_ENABLE_STATS = false
+LLVM_WITH_Z3 = false
+LLVM_ENABLE_CURL = false
+LLVM_ENABLE_HTTPLIB = false
+LLVM_ENABLE_ZLIB = false
+LLVM_ENABLE_ZSTD = false
+LLVM_HAVE_TFLITE = false
+HAVE_SYSEXITS_H = true
+LLVM_BUILD_LLVM_DYLIB = false
+LLVM_BUILD_SHARED_LIBS = false
+LLVM_FORCE_USE_OLD_TOOLCHAIN = false
+LLVM_UNREACHABLE_OPTIMIZE = true
+LLVM_ENABLE_DIA_SDK = false
+LLVM_ENABLE_PLUGINS = true
+LLVM_HAS_LOGF128 = false
+
+# abi-breaking.h: LLVM_ABI_BREAKING_CHECKS=WITH_ASSERTS, LLVM's default,
+# turns the checks on with LLVM_ENABLE_ASSERTIONS, which CMake turns on for
+# Debug builds. cmod's debug profile has no NDEBUG, so assertions are on.
+LLVM_ENABLE_ABI_BREAKING_CHECKS = false
+LLVM_ENABLE_REVERSE_ITERATION = false
+
+[target.'cfg(profile = "debug")'.configure]
+LLVM_ENABLE_ABI_BREAKING_CHECKS = true
+
+# macOS (config-ix.cmake's checks, as CMake ran them on macOS 27).
+[target.'cfg(target_os = "macos")'.configure]
+HAVE_CRASHREPORTER_INFO = true
+HAVE_DECL_ARC4RANDOM = true
+HAVE_UNW_ADD_DYNAMIC_FDE = true
+HAVE_LIBEDIT = "TRUE"
+HAVE_LINK_H = false
+HAVE_MACH_MACH_H = true
+HAVE_MALLINFO = false
+HAVE_MALLINFO2 = false
+HAVE_MALLOC_MALLOC_H = true
+HAVE_MALLOC_ZONE_STATISTICS = true
+HAVE_SIGALTSTACK = false
+HAVE_STRUCT_STAT_ST_MTIMESPEC_TV_NSEC = true
+HAVE_STRUCT_STAT_ST_MTIM_TV_NSEC = false
+HAVE_PROC_PID_RUSAGE = true
+LTDL_SHLIB_EXT = ".dylib"
+LLVM_PLUGIN_EXT = ".dylib"
+
+# Linux with glibc (config-ix.cmake's checks for glibc 2.33 or later, which
+# has mallinfo2). HAVE_DECL_ARC4RANDOM is 0 although glibc 2.36 and later
+# have arc4random, which CMake would find there: with 0, Process.inc seeds
+# rand() from /dev/urandom instead, which builds with every glibc.
+# HAVE_LIBEDIT is off: only LineEditor, which this repository does not
+# build, uses it.
+[target.'cfg(target_os = "linux")'.configure]
+HAVE_CRASHREPORTER_INFO = false
+HAVE_DECL_ARC4RANDOM = false
+HAVE_UNW_ADD_DYNAMIC_FDE = false
+HAVE_LIBEDIT = false
+HAVE_LINK_H = true
+HAVE_MACH_MACH_H = false
+HAVE_MALLINFO = true
+HAVE_MALLINFO2 = true
+HAVE_MALLOC_MALLOC_H = false
+HAVE_MALLOC_ZONE_STATISTICS = false
+HAVE_SIGALTSTACK = true
+HAVE_STRUCT_STAT_ST_MTIMESPEC_TV_NSEC = false
+HAVE_STRUCT_STAT_ST_MTIM_TV_NSEC = true
+HAVE_PROC_PID_RUSAGE = false
+LTDL_SHLIB_EXT = ".so"
+LLVM_PLUGIN_EXT = ".so"
+
+# The native target (config-ix.cmake). LLVM_NATIVE_ARCH is set whether or
+# not the native target is built; the LLVMInitialize* entry points only when
+# it is, and only AArch64 is. There is no default: on another architecture
+# the build stops and names the variables it lacks.
+[target.'cfg(target_arch = "aarch64")'.configure]
+LLVM_NATIVE_ARCH = "AArch64"
+LLVM_NATIVE_ASMPARSER = "LLVMInitializeAArch64AsmParser"
+LLVM_NATIVE_ASMPRINTER = "LLVMInitializeAArch64AsmPrinter"
+LLVM_NATIVE_DISASSEMBLER = "LLVMInitializeAArch64Disassembler"
+LLVM_NATIVE_TARGET = "LLVMInitializeAArch64Target"
+LLVM_NATIVE_TARGETINFO = "LLVMInitializeAArch64TargetInfo"
+LLVM_NATIVE_TARGETMC = "LLVMInitializeAArch64TargetMC"
+LLVM_NATIVE_TARGETMCA = false
+
+[target.'cfg(target_arch = "x86_64")'.configure]
+LLVM_NATIVE_ARCH = "X86"
+LLVM_NATIVE_ASMPARSER = false
+LLVM_NATIVE_ASMPRINTER = false
+LLVM_NATIVE_DISASSEMBLER = false
+LLVM_NATIVE_TARGET = false
+LLVM_NATIVE_TARGETINFO = false
+LLVM_NATIVE_TARGETMC = false
+LLVM_NATIVE_TARGETMCA = false
+
+# The host and default triples. CMake asks the host (get_host_triple) and
+# on macOS gets the Darwin version too ("arm64-apple-darwin27.2.0"); a
+# manifest cannot know it. LLVM puts the running system's version back:
+# sys::getProcessTriple() and sys::getDefaultTargetTriple() pass these
+# through updateTripleOSVersion (Support/Unix/Host.inc).
+[target.'cfg(all(target_arch = "aarch64", target_os = "macos"))'.configure]
+LLVM_HOST_TRIPLE = "arm64-apple-darwin"
+LLVM_DEFAULT_TARGET_TRIPLE = "arm64-apple-darwin"
+
+[target.'cfg(all(target_arch = "x86_64", target_os = "macos"))'.configure]
+LLVM_HOST_TRIPLE = "x86_64-apple-darwin"
+LLVM_DEFAULT_TARGET_TRIPLE = "x86_64-apple-darwin"
+
+[target.'cfg(all(target_arch = "aarch64", target_os = "linux"))'.configure]
+LLVM_HOST_TRIPLE = "aarch64-unknown-linux-gnu"
+LLVM_DEFAULT_TARGET_TRIPLE = "aarch64-unknown-linux-gnu"
+
+[target.'cfg(all(target_arch = "x86_64", target_os = "linux"))'.configure]
+LLVM_HOST_TRIPLE = "x86_64-unknown-linux-gnu"
+LLVM_DEFAULT_TARGET_TRIPLE = "x86_64-unknown-linux-gnu"
