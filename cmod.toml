@@ -1,0 +1,91 @@
+# llvm-tblgen (llvm/utils/TableGen/CMakeLists.txt): LLVM's TableGen tool
+# with all of its backends, the package a git dependency on this repository
+# gets. The libraries are path sub-packages under llvm/; see README.md.
+
+[package]
+name = "llvm-tblgen"
+version = "19.1.7"
+description = "LLVM 19.1.7 llvm-tblgen, built from a slice of llvm-project"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+# LLVM_LINK_COMPONENTS CodeGenTypes and Support, the object libraries
+# TableGenBasic and TableGenCommon, and DEPENDS intrinsics_gen. The packages
+# those need are listed too: cmod links and includes only a binary's direct
+# path dependencies. llvm-intrinsics-gen gives no code: it runs CMake's
+# intrinsics_gen steps, which `ninja llvm-tblgen` runs too.
+[dependencies]
+llvm-headers = { path = "llvm" }
+llvm-demangle = { path = "llvm/lib/Demangle" }
+llvm-support-blake3 = { path = "llvm/lib/Support/BLAKE3" }
+llvm-support = { path = "llvm/lib/Support" }
+llvm-tablegen = { path = "llvm/lib/TableGen" }
+llvm-codegentypes = { path = "llvm/lib/CodeGenTypes" }
+llvm-tablegen-basic = { path = "llvm/utils/TableGen/Basic" }
+llvm-tablegen-common = { path = "llvm/utils/TableGen/Common" }
+llvm-intrinsics-gen = { path = "llvm/include/llvm/IR" }
+
+# The 44 files CMake lists, in its order. Seven of them are llvm-min-tblgen's
+# too, which builds them as its own (llvm/utils/TableGen/cmod.toml).
+[build]
+type = "binary"
+sources = [
+    "llvm/utils/TableGen/ARMTargetDefEmitter.cpp",
+    "llvm/utils/TableGen/AsmMatcherEmitter.cpp",
+    "llvm/utils/TableGen/AsmWriterEmitter.cpp",
+    "llvm/utils/TableGen/Attributes.cpp",
+    "llvm/utils/TableGen/CallingConvEmitter.cpp",
+    "llvm/utils/TableGen/CodeEmitterGen.cpp",
+    "llvm/utils/TableGen/CodeGenMapTable.cpp",
+    "llvm/utils/TableGen/CompressInstEmitter.cpp",
+    "llvm/utils/TableGen/CTagsEmitter.cpp",
+    "llvm/utils/TableGen/DAGISelEmitter.cpp",
+    "llvm/utils/TableGen/DAGISelMatcherEmitter.cpp",
+    "llvm/utils/TableGen/DAGISelMatcherGen.cpp",
+    "llvm/utils/TableGen/DAGISelMatcherOpt.cpp",
+    "llvm/utils/TableGen/DecoderEmitter.cpp",
+    "llvm/utils/TableGen/DFAEmitter.cpp",
+    "llvm/utils/TableGen/DFAPacketizerEmitter.cpp",
+    "llvm/utils/TableGen/DirectiveEmitter.cpp",
+    "llvm/utils/TableGen/DisassemblerEmitter.cpp",
+    "llvm/utils/TableGen/DXILEmitter.cpp",
+    "llvm/utils/TableGen/ExegesisEmitter.cpp",
+    "llvm/utils/TableGen/FastISelEmitter.cpp",
+    "llvm/utils/TableGen/GlobalISelCombinerEmitter.cpp",
+    "llvm/utils/TableGen/GlobalISelEmitter.cpp",
+    "llvm/utils/TableGen/InstrDocsEmitter.cpp",
+    "llvm/utils/TableGen/InstrInfoEmitter.cpp",
+    "llvm/utils/TableGen/IntrinsicEmitter.cpp",
+    "llvm/utils/TableGen/MacroFusionPredicatorEmitter.cpp",
+    "llvm/utils/TableGen/OptParserEmitter.cpp",
+    "llvm/utils/TableGen/OptRSTEmitter.cpp",
+    "llvm/utils/TableGen/PseudoLoweringEmitter.cpp",
+    "llvm/utils/TableGen/RegisterBankEmitter.cpp",
+    "llvm/utils/TableGen/RegisterInfoEmitter.cpp",
+    "llvm/utils/TableGen/RISCVTargetDefEmitter.cpp",
+    "llvm/utils/TableGen/SearchableTableEmitter.cpp",
+    "llvm/utils/TableGen/SubtargetEmitter.cpp",
+    "llvm/utils/TableGen/TableGen.cpp",
+    "llvm/utils/TableGen/VTEmitter.cpp",
+    "llvm/utils/TableGen/WebAssemblyDisassemblerEmitter.cpp",
+    "llvm/utils/TableGen/X86InstrMappingEmitter.cpp",
+    "llvm/utils/TableGen/X86DisassemblerTables.cpp",
+    "llvm/utils/TableGen/X86FoldTablesEmitter.cpp",
+    "llvm/utils/TableGen/X86MnemonicTables.cpp",
+    "llvm/utils/TableGen/X86ModRMFilters.cpp",
+    "llvm/utils/TableGen/X86RecognizableInstr.cpp",
+]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+[target.'cfg(profile = "release")'.build]
+extra_flags = ["-O3"]

@@ -1,0 +1,171 @@
+version = 1
+integrity = "sha256:eeab8314e6cb73b795d6c202767e3b534552fd0ded7451f1e9ffe7459b69ddf6"
+
+[[package]]
+name = "llvm-codegentypes"
+version = "0.0.0"
+source = "git"
+repo = "path:llvm/lib/CodeGenTypes"
+commit = "local"
+hash = "local"
+deps = [
+    "llvm-headers",
+    "llvm-support",
+]
+features = []
+build_deps = ["llvm-min-tblgen"]
+
+[package.toolchain]
+
+[package.targets]
+
+[[package]]
+name = "llvm-demangle"
+version = "0.0.0"
+source = "git"
+repo = "path:../Demangle"
+commit = "local"
+hash = "local"
+deps = ["llvm-headers"]
+features = []
+
+[package.toolchain]
+
+[package.targets]
+
+[[package]]
+name = "llvm-headers"
+version = "0.0.0"
+source = "git"
+repo = "path:../.."
+commit = "local"
+hash = "local"
+deps = []
+features = []
+
+[package.toolchain]
+
+[package.targets]
+
+[[package]]
+name = "llvm-intrinsics-gen"
+version = "0.0.0"
+source = "git"
+repo = "path:llvm/include/llvm/IR"
+commit = "local"
+hash = "local"
+deps = ["llvm-headers"]
+features = []
+build_deps = ["llvm-min-tblgen"]
+
+[package.toolchain]
+
+[package.targets]
+
+[[package]]
+name = "llvm-min-tblgen"
+version = "0.0.0"
+source = "git"
+repo = "path:../../utils/TableGen"
+commit = "local"
+hash = "local"
+deps = [
+    "llvm-demangle",
+    "llvm-headers",
+    "llvm-support",
+    "llvm-support-blake3",
+    "llvm-tablegen",
+    "llvm-tablegen-basic",
+]
+features = []
+
+[package.toolchain]
+
+[package.targets]
+
+[[package]]
+name = "llvm-support"
+version = "0.0.0"
+source = "git"
+repo = "path:../Support"
+commit = "local"
+hash = "local"
+deps = [
+    "llvm-demangle",
+    "llvm-headers",
+    "llvm-support-blake3",
+]
+features = []
+
+[package.toolchain]
+
+[package.targets]
+
+[[package]]
+name = "llvm-support-blake3"
+version = "0.0.0"
+source = "git"
+repo = "path:BLAKE3"
+commit = "local"
+hash = "local"
+deps = ["llvm-headers"]
+features = []
+
+[package.toolchain]
+
+[package.targets]
+
+[[package]]
+name = "llvm-tablegen"
+version = "0.0.0"
+source = "git"
+repo = "path:../../lib/TableGen"
+commit = "local"
+hash = "local"
+deps = [
+    "llvm-headers",
+    "llvm-support",
+]
+features = []
+
+[package.toolchain]
+
+[package.targets]
+
+[[package]]
+name = "llvm-tablegen-basic"
+version = "0.0.0"
+source = "git"
+repo = "path:Basic"
+commit = "local"
+hash = "local"
+deps = [
+    "llvm-headers",
+    "llvm-support",
+    "llvm-tablegen",
+]
+features = []
+
+[package.toolchain]
+
+[package.targets]
+
+[[package]]
+name = "llvm-tablegen-common"
+version = "0.0.0"
+source = "git"
+repo = "path:llvm/utils/TableGen/Common"
+commit = "local"
+hash = "local"
+deps = [
+    "llvm-codegentypes",
+    "llvm-headers",
+    "llvm-support",
+    "llvm-tablegen",
+    "llvm-tablegen-basic",
+]
+features = []
+
+[package.toolchain]
+
+[package.targets]
