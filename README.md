@@ -115,13 +115,27 @@ target and again for the host tool, and a second build relinks every spelling's
 archive (it compiles nothing only because the units come back from cmod's
 artifact cache).
 
-Once the manifests are in place, a C++ package can use the tool as a host build
-dependency:
+A C++ package can use the tool as a host build dependency. A fetched tool runs
+only with your consent, so list the repository in `[security] build_tools` too:
 
 ```toml
 [build-dependencies]
-"github.com/<owner>/llvm-tblgen" = { tag = "<tag>" }
+llvm-tblgen = { git = "https://github.com/cmod-ecosystem/llvm-tblgen", branch = "cmod-support" }
+
+[[generate]]
+tool = "llvm-tblgen"
+args = ["-gen-intrinsic-enums", "-I", "{dep:llvm-tblgen}/llvm/include/llvm/IR",
+        "-I", "{dep:llvm-tblgen}/llvm/include", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-tblgen}/llvm/include/llvm/IR/Intrinsics.td"]
+outputs = ["my_app/IntrinsicEnums.inc"]
+depfile = true
+
+[security]
+build_tools = ["https://github.com/cmod-ecosystem/llvm-tblgen"]
 ```
+
+The cmod manifests are on the `cmod-support` branch. `main` holds only the
+unmodified upstream import and this README.
 
 To build it directly, use LLVM Clang with its `clang-scan-deps`, or GCC 14. Apple clang
 cannot build C++20 modules:
@@ -146,13 +160,15 @@ Targets:
 
 ## Checking the result
 
-`llvm-tblgen` built from this repository should give byte-identical output to the
-tool CMake builds from upstream llvm-project 19.1.7. Two of the checks, run from the
-repository root:
+`llvm-tblgen` built from this repository gives byte-identical output to the tool
+CMake builds from upstream llvm-project 19.1.7. `cmod/check.sh` runs seven
+generators (intrinsics, value types, attributes, and the AArch64 register and
+subtarget tables) and compares the 14 outputs and depfiles with the SHA-256 sums
+of CMake's tool's output in `cmod/SHA256SUMS`:
 
 ```sh
-llvm-tblgen -gen-vt -I llvm/include/llvm/CodeGen -I llvm/include \
-  llvm/include/llvm/CodeGen/ValueTypes.td -o GenVT.inc
-llvm-tblgen -gen-register-info -I llvm/lib/Target/AArch64 -I llvm/include \
-  -I llvm/lib/Target llvm/lib/Target/AArch64/AArch64.td -o AArch64GenRegisterInfo.inc
+cmod build --release
+cmod/check.sh build/release/llvm-tblgen
 ```
+
+The outputs do not depend on the host, so the same sums hold on every platform.
