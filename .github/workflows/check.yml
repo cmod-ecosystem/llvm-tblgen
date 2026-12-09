@@ -1,0 +1,62 @@
+name: check
+
+on:
+  push:
+    branches: [cmod-support]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      cmod_version:
+        description: "cmod release to install (empty: the latest)"
+        required: false
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86-64, Clang 18
+            os: ubuntu-24.04
+            cxx: clang++-18
+            scan_deps: clang-scan-deps-18
+            packages: clang-18 clang-tools-18 libc++-18-dev libc++abi-18-dev
+          - name: Linux x86-64, GCC 14
+            os: ubuntu-24.04
+            cxx: g++-14
+            packages: g++-14
+          - name: macOS arm64, LLVM Clang
+            os: macos-latest
+            brew: llvm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the compiler
+        run: |
+          if [ -n "${{ matrix.packages }}" ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q ${{ matrix.packages }}
+            echo "CXX=${{ matrix.cxx }}" >> "$GITHUB_ENV"
+            [ -z "${{ matrix.scan_deps }}" ] || echo "SCAN_DEPS=${{ matrix.scan_deps }}" >> "$GITHUB_ENV"
+          else
+            brew install ${{ matrix.brew }}
+            prefix=$(brew --prefix llvm)
+            echo "CXX=$prefix/bin/clang++" >> "$GITHUB_ENV"
+            echo "SCAN_DEPS=$prefix/bin/clang-scan-deps" >> "$GITHUB_ENV"
+          fi
+      - name: Install cmod
+        env:
+          CMOD_VERSION: ${{ inputs.cmod_version }}
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/satishbabariya/cmod/main/install.sh \
+            | sh -s -- ${CMOD_VERSION:+--version "$CMOD_VERSION"}
+          echo "$HOME/.cmod/bin" >> "$GITHUB_PATH"
+      - run: cmod --version && "$CXX" --version
+      - name: Build llvm-tblgen
+        run: cmod --locked build --release
+      - name: Check its output against CMake's llvm-tblgen
+        run: cmod/check.sh build/release/llvm-tblgen
+      - name: A second build does nothing
+        run: |
+          cmod --locked build --release 2>&1 | tee second.log
+          if grep -E "Compiled|Linked" second.log; then exit 1; fi
