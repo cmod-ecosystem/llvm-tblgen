@@ -1,0 +1,49 @@
+# LLVMTableGenCommon (llvm/utils/TableGen/Common/CMakeLists.txt): the 22
+# .cpp files here and in GlobalISel/, the code llvm-tblgen's backends
+# share. Its sources include llvm/CodeGenTypes/MachineValueType.h, which
+# includes the generated llvm/CodeGen/GenVT.inc, so it depends on
+# llvm-codegentypes, which writes that header.
+#
+# CMake builds it as an object library linked into llvm-tblgen; here it is
+# a static library. Its one static registration, the command-line options
+# of CodeGenTarget.cpp, is in a file every target backend uses, so it is
+# linked whenever those backends are.
+
+[package]
+name = "llvm-tablegen-common"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+# LLVM_LINK_COMPONENTS Support and TableGen, LINK_LIBS LLVMTableGenBasic,
+# and DEPENDS vt_gen (llvm-codegentypes here). Its other DEPENDS,
+# intrinsics_gen, only orders CMake's build: no source here includes those
+# headers.
+[dependencies]
+llvm-headers = { path = "../../.." }
+llvm-support = { path = "../../../lib/Support" }
+llvm-tablegen = { path = "../../../lib/TableGen" }
+llvm-tablegen-basic = { path = "../Basic" }
+llvm-codegentypes = { path = "../../../lib/CodeGenTypes" }
+
+# include_dirs: CMake gives users llvm/utils/TableGen as an include
+# directory, so that they include these headers as "Common/*.h".
+[build]
+type = "static-lib"
+sources = ["."]
+exclude = ["build/*"]
+include_dirs = [".."]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+[target.'cfg(profile = "release")'.build]
+extra_flags = ["-O3"]
