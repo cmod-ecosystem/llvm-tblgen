@@ -47,25 +47,51 @@ the tree it configures). To build with CMake, use upstream llvm-project.
 
 ## Building with cmod
 
-The cmod manifests are added in later commits. The planned layout:
+The cmod manifests are added in later commits.
 
 - **The repository root is the package a consumer depends on.** It is the
   `llvm-tblgen` binary, because a git dependency can only name a repository's root
-  package.
-- **The libraries are path sub-packages of it:**
-  - Support
-  - BLAKE3 assembly (Linux x86-64)
-  - Demangle
-  - TableGen
-  - CodeGenTypes
-  - TableGen Basic and Common
-  - `llvm-min-tblgen`
-- **CodeGenTypes runs `llvm-min-tblgen -gen-vt`** as a `[[generate]]` step to produce
-  `llvm/CodeGen/GenVT.inc`. This is the only TableGen output that building
+  package (planned).
+- **The libraries are path sub-packages of it**, one per LLVM library, each a
+  `cmod.toml` in the library's own directory:
+
+  | Package | Manifest | LLVM target | State |
+  |---|---|---|---|
+  | `llvm-headers` | `llvm/cmod.toml` | `llvm/include` and the configured `llvm/Config` headers | done |
+  | `llvm-demangle` | `llvm/lib/Demangle/cmod.toml` | LLVMDemangle | done |
+  | `llvm-support-blake3` | `llvm/lib/Support/BLAKE3/cmod.toml` | LLVMSupportBlake3, with the x86-64 assembly | done |
+  | `llvm-support` | `llvm/lib/Support/cmod.toml` | LLVMSupport | done |
+  | TableGen, CodeGenTypes, TableGen Basic and Common, `llvm-min-tblgen` | | | planned |
+
+- **`llvm-headers` renders the configure-time headers** from the upstream templates
+  in `llvm/include/llvm/Config`, with `[configure]` and
+  `[target.'cfg(...)'.configure]` values: `llvm/Config/config.h`, `llvm-config.h`,
+  `abi-breaking.h`, `Targets.def`, `AsmPrinters.def`, `AsmParsers.def`,
+  `Disassemblers.def`, `TargetMCAs.def`, `TargetExegesis.def`, and
+  `llvm/Support/VCSRevision.h`. The values are those of a CMake Release build with
+  `LLVM_TARGETS_TO_BUILD=AArch64`. On macOS arm64 the headers are byte-identical to
+  CMake's, except that the host and default triples have no Darwin version
+  (`arm64-apple-darwin`). The Linux values (x86-64 and AArch64, glibc) come from
+  `llvm/cmake/config-ix.cmake`. Windows is not configured.
+- **The one glue file** is `llvm/cmod/VCSRevision.h.in`. LLVM writes `VCSRevision.h`
+  with a CMake script, not from a template, so there is no upstream file to render.
+- **Compile flags:** each library takes LLVM's flags that change the code
+  (`-fno-exceptions`, `-fno-rtti`, `-funwind-tables`, `-fvisibility-inlines-hidden`,
+  `-D__STDC_{CONSTANT,FORMAT,LIMIT}_MACROS`, and `-O3` in release). `NDEBUG` comes
+  from cmod's release profile. A debug build has assertions and
+  `LLVM_ENABLE_ABI_BREAKING_CHECKS`, as CMake's Debug build has. CMake's warning
+  flags are not used.
+- **CodeGenTypes will run `llvm-min-tblgen -gen-vt`** as a `[[generate]]` step to
+  produce `llvm/CodeGen/GenVT.inc`. This is the only TableGen output that building
   `llvm-tblgen` needs.
-- **`llvm/Config/config.h`, `llvm-config.h` and `abi-breaking.h`** are rendered from the
-  upstream templates with `[configure]` and `[target.'cfg(...)'.configure]` values.
-- **Platform differences** go in `[target.'cfg(...)'.build]` blocks.
+- **Platform differences** go in `[target.'cfg(...)'.build]` blocks. For example, on
+  macOS `llvm-support` adds `-include sys/resource.h`, which LLVM 19's
+  `CrashRecoveryContext.cpp` needs with the macOS 27 SDK.
+
+A package that links `llvm-support` must also list `llvm-headers`, `llvm-demangle`
+and `llvm-support-blake3` as dependencies. cmod 0.1.0-alpha.10 links and includes
+only a binary's direct path dependencies. It should also use `-fno-rtti` and
+`-fno-exceptions`, as `llvm-config --cxxflags` would give it.
 
 Once the manifests are in place, a C++ package can use the tool as a host build
 dependency:
@@ -82,6 +108,11 @@ cannot build C++20 modules:
 export CXX=/path/to/clang++ SCAN_DEPS=/path/to/clang-scan-deps
 cmod build --release
 ```
+
+Each library package also builds on its own, for example
+`cd llvm/lib/Support && cmod build --release`. `llvm-headers` has no sources, and
+cmod 0.1.0-alpha.10 refuses to build it as the root package. It builds as a
+dependency of any of the others.
 
 Targets:
 
