@@ -1,0 +1,50 @@
+# llvm-min-tblgen (llvm/utils/TableGen/CMakeLists.txt): the TableGen tool
+# with only the backends LLVM needs to generate its own headers
+# (-gen-vt, -gen-intrinsic-*, -gen-attrs, the target parser and directive
+# tables). CodeGenTypes runs it to write llvm/CodeGen/GenVT.inc.
+#
+# Its sources are seven of the files in this directory; the others are
+# llvm-tblgen's, which the repository root builds.
+
+[package]
+name = "llvm-min-tblgen"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+# LLVM_LINK_COMPONENTS Support, plus TableGen and TableGenBasic. The
+# packages llvm-support needs are listed too: cmod links and includes only
+# a binary's direct path dependencies.
+[dependencies]
+llvm-headers = { path = "../.." }
+llvm-demangle = { path = "../../lib/Demangle" }
+llvm-support-blake3 = { path = "../../lib/Support/BLAKE3" }
+llvm-support = { path = "../../lib/Support" }
+llvm-tablegen = { path = "../../lib/TableGen" }
+llvm-tablegen-basic = { path = "Basic" }
+
+[build]
+type = "binary"
+sources = [
+    "TableGen.cpp",
+    "ARMTargetDefEmitter.cpp",
+    "Attributes.cpp",
+    "DirectiveEmitter.cpp",
+    "IntrinsicEmitter.cpp",
+    "RISCVTargetDefEmitter.cpp",
+    "VTEmitter.cpp",
+]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+[target.'cfg(profile = "release")'.build]
+extra_flags = ["-O3"]
