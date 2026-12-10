@@ -1,7 +1,10 @@
 #!/bin/sh
 # Check a built llvm-tblgen against the outputs of the tool CMake builds from
-# upstream llvm-project 19.1.7 (Release). The outputs do not depend on the
-# platform, so this check holds on every host.
+# upstream llvm-project 19.1.7 (Release). The seven generated files do not
+# depend on the platform. Five of the depfiles do: on Windows, LLVM joins an
+# include directory and the file it finds there with a backslash
+# ("llvm/include\llvm/IR/Intrinsics.td"), so Windows has its own sums,
+# those of CMake's MSVC build (cmod/SHA256SUMS.windows).
 #
 # usage: cmod/check.sh <llvm-tblgen> [<work dir>]
 #
@@ -37,6 +40,10 @@ run AArch64GenRegisterInfo.inc -gen-register-info $A64 llvm/lib/Target/AArch64/A
 run AArch64GenSubtargetInfo.inc -gen-subtarget $A64 llvm/lib/Target/AArch64/AArch64.td
 
 if command -v sha256sum >/dev/null 2>&1; then sum="sha256sum"; else sum="shasum -a 256"; fi
-$sum -c "$here/SHA256SUMS" || fail=1
+case $(uname -s) in
+  MINGW*|MSYS*|CYGWIN*) sums="$here/SHA256SUMS.windows" ;;
+  *) sums="$here/SHA256SUMS" ;;
+esac
+$sum -c "$sums" || fail=1
 [ $fail -eq 0 ] && echo "all 14 outputs match CMake's llvm-tblgen 19.1.7"
 exit $fail

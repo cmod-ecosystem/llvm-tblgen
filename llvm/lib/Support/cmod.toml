@@ -26,14 +26,55 @@ extra_flags = [
     "-D__STDC_CONSTANT_MACROS",
     "-D__STDC_FORMAT_MACROS",
     "-D__STDC_LIMIT_MACROS",
+]
+
+# GCC and Clang. CMake's Release is -O3; cmod's release profile is -O2.
+[target.'cfg(not(compiler = "msvc"))'.build]
+extra_flags = [
     "-fno-exceptions",
     "-fno-rtti",
     "-funwind-tables",
     "-fvisibility-inlines-hidden",
 ]
 
-[target.'cfg(profile = "release")'.build]
+[target.'cfg(all(profile = "release", not(compiler = "msvc")))'.build]
 extra_flags = ["-O3"]
+
+# MSVC: the options CMake's MSVC build gives every LLVM C++ file
+# (HandleLLVMOptions.cmake, AddLLVM.cmake), less its warning options.
+# /EHs-c- and /GR- replace cmod's /EHsc. Release adds /Gw and /Ob2 to
+# cmod's /O2.
+[target.'cfg(compiler = "msvc")'.build]
+extra_flags = [
+    "/DWIN32",
+    "/D_WINDOWS",
+    "-DUNICODE",
+    "-D_UNICODE",
+    "-D_CRT_SECURE_NO_DEPRECATE",
+    "-D_CRT_SECURE_NO_WARNINGS",
+    "-D_CRT_NONSTDC_NO_DEPRECATE",
+    "-D_CRT_NONSTDC_NO_WARNINGS",
+    "-D_SCL_SECURE_NO_DEPRECATE",
+    "-D_SCL_SECURE_NO_WARNINGS",
+    "-D_HAS_EXCEPTIONS=0",
+    "/Zc:inline",
+    "/Zc:preprocessor",
+    "/Zc:__cplusplus",
+    "/Oi",
+    "/bigobj",
+    "/permissive-",
+    "/EHs-c-",
+    "/GR-",
+]
+
+[target.'cfg(all(profile = "release", compiler = "msvc"))'.build]
+extra_flags = ["/Gw", "/Ob2"]
+
+# The Windows libraries LLVMSupport links (its CMakeLists.txt), which every
+# program that depends on it links too (ADR 0007). On Linux and macOS the
+# C and C++ runtimes already give it what it uses.
+[target.'cfg(windows)'.build]
+system_libs = ["psapi", "shell32", "ole32", "uuid", "advapi32", "ws2_32", "ntdll"]
 
 # LLVM 19's CrashRecoveryContext.cpp uses PRIO_DARWIN_THREAD without
 # including <sys/resource.h>, which the macOS 27 SDK no longer includes for
