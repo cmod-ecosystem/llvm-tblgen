@@ -45,16 +45,26 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      # Before the Visual Studio environment: in it, Git Bash finds its own
-      # `link` before link.exe, and Rust's build scripts fail to link.
       - name: Build cmod from ${{ inputs.cmod_ref }}
-        if: inputs.cmod_ref
+        if: inputs.cmod_ref && runner.os != 'Windows'
         env:
           CMOD_REF: ${{ inputs.cmod_ref }}
         run: |
           cargo install --locked --git https://github.com/satishbabariya/cmod \
             --rev "$CMOD_REF" --root "$HOME/.cmod" cmod-cli
-          if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$HOME/.cmod/bin"; else echo "$HOME/.cmod/bin"; fi >> "$GITHUB_PATH"
+          echo "$HOME/.cmod/bin" >> "$GITHUB_PATH"
+      # In PowerShell, as cmod's own CI builds it: Git Bash's perl cannot
+      # configure the vendored OpenSSL. And before the Visual Studio
+      # environment, as there Git's `link` can shadow link.exe.
+      - name: Build cmod from ${{ inputs.cmod_ref }} (Windows)
+        if: inputs.cmod_ref && runner.os == 'Windows'
+        shell: pwsh
+        env:
+          CMOD_REF: ${{ inputs.cmod_ref }}
+        run: |
+          cargo install --locked --git https://github.com/satishbabariya/cmod --rev "$env:CMOD_REF" --root "$HOME\.cmod" cmod-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Path $env:GITHUB_PATH -Value "$HOME\.cmod\bin"
       - name: Enter the Visual Studio environment
         if: matrix.compiler == 'msvc'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
