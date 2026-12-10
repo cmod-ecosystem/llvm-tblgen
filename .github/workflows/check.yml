@@ -9,6 +9,9 @@ on:
       cmod_version:
         description: "cmod release to install (empty: the latest)"
         required: false
+      cmod_ref:
+        description: "build cmod from this commit of satishbabariya/cmod instead (to check one before it is released)"
+        required: false
 
 permissions:
   contents: read
@@ -68,15 +71,23 @@ jobs:
           version=${CMOD_VERSION:-$(gh release list -R satishbabariya/cmod -L 20 \
             --json tagName -q '.[].tagName' | grep -E '^v[0-9]' | head -1)}
           echo "CMOD_TAG=$version" >> "$GITHUB_ENV"
+      - name: Build cmod from ${{ inputs.cmod_ref }}
+        if: inputs.cmod_ref
+        env:
+          CMOD_REF: ${{ inputs.cmod_ref }}
+        run: |
+          cargo install --locked --git https://github.com/satishbabariya/cmod \
+            --rev "$CMOD_REF" --root "$HOME/.cmod" cmod-cli
+          if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$HOME/.cmod/bin"; else echo "$HOME/.cmod/bin"; fi >> "$GITHUB_PATH"
       - name: Install cmod
-        if: runner.os != 'Windows'
+        if: ${{ !inputs.cmod_ref && runner.os != 'Windows' }}
         run: |
           curl -fsSL https://raw.githubusercontent.com/satishbabariya/cmod/main/install.sh \
             | sh -s -- --version "$CMOD_TAG"
           echo "$HOME/.cmod/bin" >> "$GITHUB_PATH"
       # The steps cmod's README gives for Windows, as a user runs them.
       - name: Install cmod as cmod's README says (Windows)
-        if: runner.os == 'Windows'
+        if: ${{ !inputs.cmod_ref && runner.os == 'Windows' }}
         shell: pwsh
         run: |
           $v = "$env:CMOD_TAG"
