@@ -1,0 +1,4 @@
+# Check every file out exactly as committed, on Windows too: the configure
+# templates, the .td inputs and cmod/SHA256SUMS are compared byte for byte,
+# and Git for Windows would otherwise turn LF into CRLF (core.autocrlf).
+* -text
