@@ -165,9 +165,14 @@ cmod build --release
 .\build\release\llvm-tblgen.exe --version
 ```
 
-Use cmod 0.1.0-alpha.13 or later on Windows: 0.1.0-alpha.12 builds it too, but
-writes the program without the `.exe` extension (`build\release\llvm-tblgen`),
-which only Git Bash runs.
+Use cmod 0.1.0-alpha.14 or later on Windows. Earlier versions build this
+repository, but have two Windows gaps:
+- 0.1.0-alpha.13 named object files after their sources' whole paths. A project
+  that uses llvm-tblgen as a git dependency from a directory as deep as
+  `C:\Users\<name>\source\repos\<project>` failed with `cl` error C1083, past
+  Windows' 260-character path limit.
+- 0.1.0-alpha.12 also wrote the program without the `.exe` extension
+  (`build\release\llvm-tblgen`), which only Git Bash runs.
 
 Each library package also builds on its own, for example
 `cd llvm/lib/Support && cmod build --release`, and so does `llvm-min-tblgen`
