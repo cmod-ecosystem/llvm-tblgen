@@ -165,8 +165,9 @@ cmod build --release
 .\build\release\llvm-tblgen.exe --version
 ```
 
-cmod 0.1.0-alpha.12 writes the program without the `.exe` extension
-(`build\release\llvm-tblgen`); later versions add it.
+Use cmod 0.1.0-alpha.13 or later on Windows: 0.1.0-alpha.12 builds it too, but
+writes the program without the `.exe` extension (`build\release\llvm-tblgen`),
+which only Git Bash runs.
 
 Each library package also builds on its own, for example
 `cd llvm/lib/Support && cmod build --release`, and so does `llvm-min-tblgen`
