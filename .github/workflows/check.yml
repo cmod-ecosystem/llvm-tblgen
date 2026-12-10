@@ -88,7 +88,12 @@ jobs:
       - name: Build llvm-tblgen
         run: cmod --locked build --release
       - name: Check its output against CMake's llvm-tblgen
-        run: cmod/check.sh build/release/llvm-tblgen$([ "$RUNNER_OS" = Windows ] && echo .exe)
+        # On Windows, cmod 0.1.0-alpha.12 and earlier write the program
+        # without .exe.
+        run: |
+          tool=build/release/llvm-tblgen
+          [ ! -f "$tool.exe" ] || tool=$tool.exe
+          cmod/check.sh "$tool"
       - name: A second build does nothing
         run: |
           cmod --locked build --release 2>&1 | tee second.log
