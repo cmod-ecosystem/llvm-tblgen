@@ -1,7 +1,8 @@
 # A program that uses llvm-tblgen as README.md shows: a host build
 # dependency whose [[generate]] step writes IntrinsicEnums.inc, which the
-# program includes. cmod/consumer.sh fills in the repository's path and the
-# compiler.
+# program includes. cmod/consumer.sh fills in the dependency (this
+# repository by path, or the published branch by git with the consent a
+# fetched tool needs) and the compiler.
 
 [package]
 name = "consumer"
@@ -16,7 +17,7 @@ type = "binary"
 sources = ["src/main.cpp"]
 
 [build-dependencies]
-llvm-tblgen = { path = "@REPO@" }
+llvm-tblgen = @DEP@
 
 [[generate]]
 tool = "llvm-tblgen"

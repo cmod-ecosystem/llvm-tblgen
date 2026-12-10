@@ -131,6 +131,12 @@ jobs:
           if grep -E "Compiled|Linked" second.log; then exit 1; fi
       - name: Use llvm-tblgen as a host build dependency
         run: cmod/consumer.sh "$RUNNER_TEMP/consumer" ${{ matrix.compiler }}
+      # As README.md shows: fetched by git, with consent, from a project
+      # directory as deep as a user's (C:\Users\<name>\source\repos\<project>).
+      - name: Use the published llvm-tblgen as a host build dependency, by git
+        env:
+          CONSUMER_DEP: git
+        run: cmod/consumer.sh "$RUNNER_TEMP/Users/runneradmin/source/repos/my-tblgen-project" ${{ matrix.compiler }}
       - name: Keep the configured headers and the build log
         if: always() && runner.os == 'Windows'
         run: |
