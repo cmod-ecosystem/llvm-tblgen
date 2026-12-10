@@ -9,7 +9,9 @@
 # are byte-identical to CMake's, except that the triples carry no OS version
 # (see the macOS blocks below). The Linux values are derived from
 # llvm/cmake/config-ix.cmake for glibc; they have not been compared with a
-# CMake run.
+# CMake run. The Windows values are CMake's, configured the same way with
+# MSVC (.github/workflows/cmake-reference.yml); the headers cmod renders
+# with them have the same text as CMake's, which ends lines with CRLF.
 
 [package]
 name = "llvm-headers"
@@ -70,9 +72,9 @@ template = "cmod/VCSRevision.h.in"
 output = "llvm/Support/VCSRevision.h"
 
 # Every variable the templates use whose value does not depend on the
-# platform. These are the POSIX values: there is no Windows configuration,
-# and a Windows build stops naming the variables only the platform blocks
-# below set.
+# platform. Those that do are the POSIX values here; the Windows block
+# below replaces them. A platform with no block stops the build and names
+# the variables only the platform blocks set.
 [configure]
 # The upstream commit, for VCSRevision.h (LLVM_FORCE_VC_REVISION and
 # LLVM_FORCE_VC_REPOSITORY in CMake).
@@ -286,6 +288,74 @@ HAVE_PROC_PID_RUSAGE = false
 LTDL_SHLIB_EXT = ".so"
 LLVM_PLUGIN_EXT = ".so"
 
+# Windows with the MSVC runtime: CMake's values with Visual Studio 18
+# (MSVC 14.52), as config-ix.cmake finds them. Every POSIX value above that
+# differs is replaced, so this block is long. BACKTRACE_HEADER is CMake's
+# default; HAVE_BACKTRACE is off, so nothing includes it. CMake leaves the
+# default triple empty on Windows, and finds the DIA SDK Visual Studio
+# installs; nothing this repository builds reads either.
+[target.'cfg(all(windows, target_env = "msvc"))'.configure]
+HAVE_BACKTRACE = false
+BACKTRACE_HEADER = "backtrace.h"
+HAVE_CRASHREPORTER_INFO = false
+HAVE_DECL_ARC4RANDOM = false
+HAVE_DECL_STRERROR_S = true
+HAVE_DLFCN_H = false
+HAVE_DLOPEN = false
+HAVE_DLADDR = false
+HAVE_REGISTER_FRAME = false
+HAVE_DEREGISTER_FRAME = false
+HAVE_UNW_ADD_DYNAMIC_FDE = false
+HAVE_FUTIMENS = false
+HAVE_FUTIMES = false
+HAVE_GETPAGESIZE = false
+HAVE_GETRLIMIT = false
+HAVE_GETRUSAGE = false
+HAVE_ISATTY = false
+HAVE_LIBEDIT = false
+HAVE_LIBPTHREAD = false
+HAVE_LINK_H = false
+HAVE_PTHREAD_GETNAME_NP = false
+HAVE_PTHREAD_SETNAME_NP = false
+HAVE_MACH_MACH_H = false
+HAVE_MALLINFO = false
+HAVE_MALLINFO2 = false
+HAVE_MALLOC_MALLOC_H = false
+HAVE_MALLOC_ZONE_STATISTICS = false
+HAVE_POSIX_SPAWN = false
+HAVE_PREAD = false
+HAVE_PTHREAD_H = false
+HAVE_PTHREAD_MUTEX_LOCK = false
+HAVE_PTHREAD_RWLOCK_INIT = false
+HAVE_SBRK = false
+HAVE_SETENV = false
+HAVE_SETRLIMIT = false
+HAVE_SIGALTSTACK = false
+HAVE_STRERROR_R = false
+HAVE_SYSCONF = false
+HAVE_SYS_IOCTL_H = false
+HAVE_SYS_MMAN_H = false
+HAVE_SYS_PARAM_H = false
+HAVE_SYS_RESOURCE_H = false
+HAVE_SYS_TIME_H = false
+HAVE_STRUCT_STAT_ST_MTIMESPEC_TV_NSEC = false
+HAVE_STRUCT_STAT_ST_MTIM_TV_NSEC = false
+HAVE_TERMIOS_H = false
+HAVE_UNISTD_H = false
+HAVE__CHSIZE_S = true
+HAVE__UNWIND_BACKTRACE = false
+HAVE___CHKSTK = true
+HAVE_PROC_PID_RUSAGE = false
+HAVE_BUILTIN_THREAD_POINTER = false
+LTDL_SHLIB_EXT = ".dll"
+LLVM_PLUGIN_EXT = ".dll"
+stricmp = "_stricmp"
+strdup = "_strdup"
+LLVM_ON_UNIX = false
+HAVE_SYSEXITS_H = false
+LLVM_ENABLE_DIA_SDK = true
+LLVM_ENABLE_PLUGINS = false
+
 # The native target (config-ix.cmake). LLVM_NATIVE_ARCH is set whether or
 # not the native target is built; the LLVMInitialize* entry points only when
 # it is, and only AArch64 is. There is no default: on another architecture
@@ -329,3 +399,7 @@ LLVM_DEFAULT_TARGET_TRIPLE = "aarch64-unknown-linux-gnu"
 [target.'cfg(all(target_arch = "x86_64", target_os = "linux"))'.configure]
 LLVM_HOST_TRIPLE = "x86_64-unknown-linux-gnu"
 LLVM_DEFAULT_TARGET_TRIPLE = "x86_64-unknown-linux-gnu"
+
+[target.'cfg(all(target_arch = "x86_64", windows, target_env = "msvc"))'.configure]
+LLVM_HOST_TRIPLE = "x86_64-pc-windows-msvc"
+LLVM_DEFAULT_TARGET_TRIPLE = ""

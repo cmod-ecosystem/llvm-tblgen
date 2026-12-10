@@ -1,0 +1,27 @@
+# A program that uses llvm-tblgen as README.md shows: a host build
+# dependency whose [[generate]] step writes IntrinsicEnums.inc, which the
+# program includes. cmod/consumer.sh fills in the repository's path and the
+# compiler.
+
+[package]
+name = "consumer"
+version = "0.1.0"
+
+[toolchain]
+cxx_standard = "17"
+@COMPILER@
+
+[build]
+type = "binary"
+sources = ["src/main.cpp"]
+
+[build-dependencies]
+llvm-tblgen = { path = "@REPO@" }
+
+[[generate]]
+tool = "llvm-tblgen"
+args = ["-gen-intrinsic-enums", "-I", "{dep:llvm-tblgen}/llvm/include/llvm/IR",
+        "-I", "{dep:llvm-tblgen}/llvm/include", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-tblgen}/llvm/include/llvm/IR/Intrinsics.td"]
+outputs = ["consumer/IntrinsicEnums.inc"]
+depfile = true

@@ -34,9 +34,19 @@ jobs:
           - name: macOS arm64, LLVM Clang
             os: macos-latest
             brew: llvm
+          - name: Windows x86-64, MSVC
+            os: windows-latest
+            compiler: msvc
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Enter the Visual Studio environment
+        if: matrix.compiler == 'msvc'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
       - name: Install the compiler
+        if: matrix.compiler != 'msvc'
         run: |
           if [ -n "${{ matrix.packages }}" ]; then
             sudo apt-get update -q && sudo apt-get install -y -q ${{ matrix.packages }}
@@ -48,7 +58,7 @@ jobs:
             echo "CXX=$prefix/bin/clang++" >> "$GITHUB_ENV"
             echo "SCAN_DEPS=$prefix/bin/clang-scan-deps" >> "$GITHUB_ENV"
           fi
-      - name: Install cmod
+      - name: Pick the cmod release
         env:
           CMOD_VERSION: ${{ inputs.cmod_version }}
           GH_TOKEN: ${{ github.token }}
@@ -57,20 +67,57 @@ jobs:
           # installer's unauthenticated lookup shares the runners' rate limit.
           version=${CMOD_VERSION:-$(gh release list -R satishbabariya/cmod -L 20 \
             --json tagName -q '.[].tagName' | grep -E '^v[0-9]' | head -1)}
+          echo "CMOD_TAG=$version" >> "$GITHUB_ENV"
+      - name: Install cmod
+        if: runner.os != 'Windows'
+        run: |
           curl -fsSL https://raw.githubusercontent.com/satishbabariya/cmod/main/install.sh \
-            | sh -s -- --version "$version"
+            | sh -s -- --version "$CMOD_TAG"
           echo "$HOME/.cmod/bin" >> "$GITHUB_PATH"
-      - name: Build with GCC
-        if: matrix.compiler == 'gcc'
+      # The steps cmod's README gives for Windows, as a user runs them.
+      - name: Install cmod as cmod's README says (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $v = "$env:CMOD_TAG"
+          $zip = "cmod-$v-x86_64-pc-windows-msvc.zip"
+          Invoke-WebRequest "https://github.com/satishbabariya/cmod/releases/download/$v/$zip" -OutFile $zip
+          Expand-Archive $zip -DestinationPath "$HOME\.cmod\bin" -Force
+          [Environment]::SetEnvironmentVariable("Path", "$HOME\.cmod\bin;" + [Environment]::GetEnvironmentVariable("Path", "User"), "User")
+          Remove-Item $zip
+          # A new terminal would see the user Path; later steps see this.
+          Add-Content -Path $env:GITHUB_PATH -Value "$HOME\.cmod\bin"
+      - name: Build with ${{ matrix.compiler }}
+        if: matrix.compiler
         # cmod builds with the compiler `[toolchain]` names; the path
         # dependencies build with the root's.
-        run: sed -i 's/^cxx_standard = "17"$/cxx_standard = "17"\ncompiler = "gcc"/' cmod.toml && grep -A2 '^\[toolchain\]' cmod.toml
-      - run: cmod --version && "$CXX" --version
+        run: sed -i 's/^cxx_standard = "17"$/cxx_standard = "17"\ncompiler = "${{ matrix.compiler }}"/' cmod.toml && grep -A2 '^\[toolchain\]' cmod.toml
+      - run: cmod --version && if [ "${{ matrix.compiler }}" = msvc ]; then (cl 2>&1 | head -1) || true; else "$CXX" --version; fi
       - name: Build llvm-tblgen
         run: cmod --locked build --release
       - name: Check its output against CMake's llvm-tblgen
-        run: cmod/check.sh build/release/llvm-tblgen
+        # On Windows, cmod 0.1.0-alpha.12 and earlier write the program
+        # without .exe.
+        run: |
+          tool=build/release/llvm-tblgen
+          [ ! -f "$tool.exe" ] || tool=$tool.exe
+          cmod/check.sh "$tool"
       - name: A second build does nothing
         run: |
           cmod --locked build --release 2>&1 | tee second.log
           if grep -E "Compiled|Linked" second.log; then exit 1; fi
+      - name: Use llvm-tblgen as a host build dependency
+        run: cmod/consumer.sh "$RUNNER_TEMP/consumer" ${{ matrix.compiler }}
+      - name: Keep the configured headers and the build log
+        if: always() && runner.os == 'Windows'
+        run: |
+          mkdir -p out
+          find . -type f -path '*/build/*' \
+            \( -path '*/llvm/Config/*' -o -name VCSRevision.h \) | tee out/list.txt
+          while read -r f; do cp "$f" out/; done < out/list.txt
+          cp second.log out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always() && runner.os == 'Windows'
+        with:
+          name: cmod-msvc
+          path: out

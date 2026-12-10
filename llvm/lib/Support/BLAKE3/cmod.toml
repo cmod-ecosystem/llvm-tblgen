@@ -27,8 +27,32 @@ extra_flags = [
     "-D__STDC_LIMIT_MACROS",
 ]
 
-[target.'cfg(profile = "release")'.build]
+[target.'cfg(all(profile = "release", not(compiler = "msvc")))'.build]
 extra_flags = ["-O3"]
+
+# MSVC: the options CMake's MSVC build gives LLVM's C files, less its
+# warning options. Release adds /Gw and /Ob2 to cmod's /O2.
+[target.'cfg(compiler = "msvc")'.build]
+extra_flags = [
+    "/DWIN32",
+    "/D_WINDOWS",
+    "-DUNICODE",
+    "-D_UNICODE",
+    "-D_CRT_SECURE_NO_DEPRECATE",
+    "-D_CRT_SECURE_NO_WARNINGS",
+    "-D_CRT_NONSTDC_NO_DEPRECATE",
+    "-D_CRT_NONSTDC_NO_WARNINGS",
+    "-D_SCL_SECURE_NO_DEPRECATE",
+    "-D_SCL_SECURE_NO_WARNINGS",
+    "-D_HAS_EXCEPTIONS=0",
+    "/Zc:inline",
+    "/Zc:preprocessor",
+    "/Oi",
+    "/permissive-",
+]
+
+[target.'cfg(all(profile = "release", compiler = "msvc"))'.build]
+extra_flags = ["/Gw", "/Ob2"]
 
 # `disable_blake3_x86_simd`: no x86-64 assembly, so no x86 SIMD paths.
 [target.'cfg(not(target_arch = "x86_64"))'.build]
