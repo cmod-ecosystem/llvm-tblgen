@@ -76,12 +76,18 @@ the tree it configures). To build with CMake, use upstream llvm-project.
   `LLVM_TARGETS_TO_BUILD=AArch64`. On macOS arm64 the headers are byte-identical to
   CMake's, except that the host and default triples have no Darwin version
   (`arm64-apple-darwin`). The Linux values (x86-64 and AArch64, glibc) come from
-  `llvm/cmake/config-ix.cmake`. Windows is not configured.
+  `llvm/cmake/config-ix.cmake`. The Windows values (x86-64, MSVC) are those of
+  CMake's MSVC build of upstream, which `.github/workflows/cmake-reference.yml`
+  runs; the headers cmod renders with them have the same text as CMake's, whose
+  lines end in CRLF.
 - **The one glue file** is `llvm/cmod/VCSRevision.h.in`. LLVM writes `VCSRevision.h`
   with a CMake script, not from a template, so there is no upstream file to render.
 - **Compile flags:** each library takes LLVM's flags that change the code
   (`-fno-exceptions`, `-fno-rtti`, `-funwind-tables`, `-fvisibility-inlines-hidden`,
-  `-D__STDC_{CONSTANT,FORMAT,LIMIT}_MACROS`, and `-O3` in release). `NDEBUG` comes
+  `-D__STDC_{CONSTANT,FORMAT,LIMIT}_MACROS`, and `-O3` in release). With MSVC they
+  are the options CMake's MSVC build passes instead (`/EHs-c-`, `/GR-`,
+  `/Zc:__cplusplus`, `/permissive-`, the `_CRT_*` and `UNICODE` defines and so
+  on), in `[target.'cfg(compiler = "msvc")'.build]` blocks. `NDEBUG` comes
   from cmod's release profile. A debug build has assertions and
   `LLVM_ENABLE_ABI_BREAKING_CHECKS`, as CMake's Debug build has. CMake's warning
   flags are not used.
@@ -99,7 +105,9 @@ the tree it configures). To build with CMake, use upstream llvm-project.
   repository as a git dependency must list it in `[security] build_tools`.
 - **Platform differences** go in `[target.'cfg(...)'.build]` blocks. For example, on
   macOS `llvm-support` adds `-include sys/resource.h`, which LLVM 19's
-  `CrashRecoveryContext.cpp` needs with the macOS 27 SDK.
+  `CrashRecoveryContext.cpp` needs with the macOS 27 SDK, and on Windows it names
+  the system libraries LLVMSupport links (`psapi`, `ntdll` and five more), which
+  cmod links into every program that uses it (ADR 0007).
 
 `llvm-min-tblgen` lists all six library packages it needs and the root all nine,
 although cmod 0.1.0-alpha.11 and later link and include a path dependency's own
@@ -107,7 +115,9 @@ path dependencies: 0.1.0-alpha.10 linked only a binary's direct ones. A C++
 package that links these libraries should also use `-fno-rtti` and
 `-fno-exceptions`, as `llvm-config --cxxflags` would give it.
 
-Use cmod 0.1.0-alpha.11 or later. It builds each package once per build: a clean
+Use cmod 0.1.0-alpha.12 or later: `llvm-support` names its Windows libraries in
+a `[target.*.build]` block, which earlier versions reject on every platform.
+cmod builds each package once per build: a clean
 build of the root compiles 416 units (LLVMSupport and the other libraries once for
 the target and once for the host tool), and a second build compiles and links
 nothing. 0.1.0-alpha.10 builds correctly too, but compiles a package once for each
@@ -146,6 +156,18 @@ cmod build --release
 To build with GCC 14, add `compiler = "gcc"` to `[toolchain]` in the root
 `cmod.toml` (the libraries build with the root's compiler) and set `CXX=g++-14`.
 
+To build with MSVC, add `compiler = "msvc"` there instead and run cmod from a
+Developer PowerShell or Developer Command Prompt for Visual Studio, where `cl`,
+`link` and `ml64` are on `PATH`:
+
+```powershell
+cmod build --release
+.\build\release\llvm-tblgen.exe --version
+```
+
+cmod 0.1.0-alpha.12 writes the program without the `.exe` extension
+(`build\release\llvm-tblgen`); later versions add it.
+
 Each library package also builds on its own, for example
 `cd llvm/lib/Support && cmod build --release`, and so does `llvm-min-tblgen`
 (`cd llvm/utils/TableGen && cmod build --release`). `llvm-headers` and
@@ -156,10 +178,13 @@ Targets:
 
 - macOS arm64 with LLVM Clang.
 - Linux x86-64 with Clang 18 or GCC 14.
-- Windows is out of scope for now.
+- Windows x86-64 with MSVC (CI uses Visual Studio 18, MSVC 14.52).
 
 CI (`.github/workflows/check.yml`) builds each of these with the released cmod,
-runs `cmod/check.sh`, and checks that a second build does nothing.
+runs `cmod/check.sh`, and checks that a second build does nothing. It then runs
+`cmod/consumer.sh`: a new project uses `llvm-tblgen` as a host build dependency,
+as above but by path, generates `IntrinsicEnums.inc` with it, and prints values
+from it; a second build of that project does nothing either.
 
 ## Checking the result
 
@@ -174,4 +199,7 @@ cmod build --release
 cmod/check.sh build/release/llvm-tblgen
 ```
 
-The outputs do not depend on the host, so the same sums hold on every platform.
+The seven generated files are the same on every platform. Five depfiles differ on
+Windows, where LLVM joins an include directory and the file found in it with a
+backslash (`llvm/include\llvm/IR/Intrinsics.td`). `cmod/SHA256SUMS.windows` holds
+the sums of CMake's MSVC build of upstream, and `check.sh` uses them on Windows.

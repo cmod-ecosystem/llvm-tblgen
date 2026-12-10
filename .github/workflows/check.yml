@@ -98,6 +98,8 @@ jobs:
         run: |
           cmod --locked build --release 2>&1 | tee second.log
           if grep -E "Compiled|Linked" second.log; then exit 1; fi
+      - name: Use llvm-tblgen as a host build dependency
+        run: cmod/consumer.sh "$RUNNER_TEMP/consumer" ${{ matrix.compiler }}
       - name: Keep the configured headers and the build log
         if: always() && runner.os == 'Windows'
         run: |
