@@ -58,7 +58,7 @@ jobs:
             echo "CXX=$prefix/bin/clang++" >> "$GITHUB_ENV"
             echo "SCAN_DEPS=$prefix/bin/clang-scan-deps" >> "$GITHUB_ENV"
           fi
-      - name: Install cmod
+      - name: Pick the cmod release
         env:
           CMOD_VERSION: ${{ inputs.cmod_version }}
           GH_TOKEN: ${{ github.token }}
@@ -67,18 +67,26 @@ jobs:
           # installer's unauthenticated lookup shares the runners' rate limit.
           version=${CMOD_VERSION:-$(gh release list -R satishbabariya/cmod -L 20 \
             --json tagName -q '.[].tagName' | grep -E '^v[0-9]' | head -1)}
-          if [ "$RUNNER_OS" = Windows ]; then
-            # The release's Windows zip holds cmod.exe alone.
-            gh release download "$version" -R satishbabariya/cmod \
-              -p "cmod-$version-x86_64-pc-windows-msvc.zip" -D "$RUNNER_TEMP"
-            mkdir -p "$HOME/.cmod/bin"
-            unzip -o "$RUNNER_TEMP/cmod-$version-x86_64-pc-windows-msvc.zip" -d "$HOME/.cmod/bin"
-            cygpath -w "$HOME/.cmod/bin" >> "$GITHUB_PATH"
-          else
-            curl -fsSL https://raw.githubusercontent.com/satishbabariya/cmod/main/install.sh \
-              | sh -s -- --version "$version"
-            echo "$HOME/.cmod/bin" >> "$GITHUB_PATH"
-          fi
+          echo "CMOD_TAG=$version" >> "$GITHUB_ENV"
+      - name: Install cmod
+        if: runner.os != 'Windows'
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/satishbabariya/cmod/main/install.sh \
+            | sh -s -- --version "$CMOD_TAG"
+          echo "$HOME/.cmod/bin" >> "$GITHUB_PATH"
+      # The steps cmod's README gives for Windows, as a user runs them.
+      - name: Install cmod as cmod's README says (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $v = "$env:CMOD_TAG"
+          $zip = "cmod-$v-x86_64-pc-windows-msvc.zip"
+          Invoke-WebRequest "https://github.com/satishbabariya/cmod/releases/download/$v/$zip" -OutFile $zip
+          Expand-Archive $zip -DestinationPath "$HOME\.cmod\bin" -Force
+          [Environment]::SetEnvironmentVariable("Path", "$HOME\.cmod\bin;" + [Environment]::GetEnvironmentVariable("Path", "User"), "User")
+          Remove-Item $zip
+          # A new terminal would see the user Path; later steps see this.
+          Add-Content -Path $env:GITHUB_PATH -Value "$HOME\.cmod\bin"
       - name: Build with ${{ matrix.compiler }}
         if: matrix.compiler
         # cmod builds with the compiler `[toolchain]` names; the path
