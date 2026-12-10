@@ -34,9 +34,19 @@ jobs:
           - name: macOS arm64, LLVM Clang
             os: macos-latest
             brew: llvm
+          - name: Windows x86-64, MSVC
+            os: windows-latest
+            compiler: msvc
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Enter the Visual Studio environment
+        if: matrix.compiler == 'msvc'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
       - name: Install the compiler
+        if: matrix.compiler != 'msvc'
         run: |
           if [ -n "${{ matrix.packages }}" ]; then
             sudo apt-get update -q && sudo apt-get install -y -q ${{ matrix.packages }}
@@ -57,20 +67,42 @@ jobs:
           # installer's unauthenticated lookup shares the runners' rate limit.
           version=${CMOD_VERSION:-$(gh release list -R satishbabariya/cmod -L 20 \
             --json tagName -q '.[].tagName' | grep -E '^v[0-9]' | head -1)}
-          curl -fsSL https://raw.githubusercontent.com/satishbabariya/cmod/main/install.sh \
-            | sh -s -- --version "$version"
-          echo "$HOME/.cmod/bin" >> "$GITHUB_PATH"
-      - name: Build with GCC
-        if: matrix.compiler == 'gcc'
+          if [ "$RUNNER_OS" = Windows ]; then
+            # The release's Windows zip holds cmod.exe alone.
+            gh release download "$version" -R satishbabariya/cmod \
+              -p "cmod-$version-x86_64-pc-windows-msvc.zip" -D "$RUNNER_TEMP"
+            mkdir -p "$HOME/.cmod/bin"
+            unzip -o "$RUNNER_TEMP/cmod-$version-x86_64-pc-windows-msvc.zip" -d "$HOME/.cmod/bin"
+            cygpath -w "$HOME/.cmod/bin" >> "$GITHUB_PATH"
+          else
+            curl -fsSL https://raw.githubusercontent.com/satishbabariya/cmod/main/install.sh \
+              | sh -s -- --version "$version"
+            echo "$HOME/.cmod/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Build with ${{ matrix.compiler }}
+        if: matrix.compiler
         # cmod builds with the compiler `[toolchain]` names; the path
         # dependencies build with the root's.
-        run: sed -i 's/^cxx_standard = "17"$/cxx_standard = "17"\ncompiler = "gcc"/' cmod.toml && grep -A2 '^\[toolchain\]' cmod.toml
-      - run: cmod --version && "$CXX" --version
+        run: sed -i 's/^cxx_standard = "17"$/cxx_standard = "17"\ncompiler = "${{ matrix.compiler }}"/' cmod.toml && grep -A2 '^\[toolchain\]' cmod.toml
+      - run: cmod --version && if [ "${{ matrix.compiler }}" = msvc ]; then (cl 2>&1 | head -1) || true; else "$CXX" --version; fi
       - name: Build llvm-tblgen
         run: cmod --locked build --release
       - name: Check its output against CMake's llvm-tblgen
-        run: cmod/check.sh build/release/llvm-tblgen
+        run: cmod/check.sh build/release/llvm-tblgen$([ "$RUNNER_OS" = Windows ] && echo .exe)
       - name: A second build does nothing
         run: |
           cmod --locked build --release 2>&1 | tee second.log
           if grep -E "Compiled|Linked" second.log; then exit 1; fi
+      - name: Keep the configured headers and the build log
+        if: always() && runner.os == 'Windows'
+        run: |
+          mkdir -p out
+          find . -type f -path '*/build/*' \
+            \( -path '*/llvm/Config/*' -o -name VCSRevision.h \) | tee out/list.txt
+          while read -r f; do cp "$f" out/; done < out/list.txt
+          cp second.log out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always() && runner.os == 'Windows'
+        with:
+          name: cmod-msvc
+          path: out

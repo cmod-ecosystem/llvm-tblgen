@@ -49,10 +49,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p ref/config ref/out
-          cp /c/lpb/include/llvm/Config/* ref/config/
-          cp /c/lpb/include/llvm/Support/VCSRevision.h ref/config/
-          cp /c/lpb/compile_commands.json /c/lpb/CMakeCache.txt ref/
-          cp /c/lpb/build.ninja ref/ || true
+          cp /c/lpb/include/llvm/Config/* ref/config/ || true
+          cp /c/lpb/compile_commands.json /c/lpb/CMakeCache.txt /c/lpb/build.ninja ref/ || true
           find /c/ref-out -maxdepth 1 -type f -exec cp {} ref/out/ \; || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
