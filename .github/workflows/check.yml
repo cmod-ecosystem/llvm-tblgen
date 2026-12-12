@@ -114,7 +114,11 @@ jobs:
         if: matrix.compiler
         # cmod builds with the compiler `[toolchain]` names; the path
         # dependencies build with the root's.
-        run: sed -i 's/^cxx_standard = "17"$/cxx_standard = "17"\ncompiler = "${{ matrix.compiler }}"/' cmod.toml && grep -A2 '^\[toolchain\]' cmod.toml
+        run: |
+          for m in cmod.toml llvm/tools/llvm-dis/cmod.toml llvm/utils/FileCheck/cmod.toml; do
+            sed -i 's/^cxx_standard = "17"$/cxx_standard = "17"\ncompiler = "${{ matrix.compiler }}"/' "$m"
+            grep -A2 '^\[toolchain\]' "$m"
+          done
       - run: cmod --version && if [ "${{ matrix.compiler }}" = msvc ]; then (cl 2>&1 | head -1) || true; else "$CXX" --version; fi
       - name: Build llvm-tblgen
         run: cmod --locked build --release
@@ -129,6 +133,31 @@ jobs:
         run: |
           cmod --locked build --release 2>&1 | tee second.log
           if grep -E "Compiled|Linked" second.log; then exit 1; fi
+      # llvm-dis: the TargetParser, BinaryFormat, BitstreamReader, Remarks,
+      # IR and BitReader libraries, and FileCheck, built from their own
+      # directories, as a user would.
+      - name: Build llvm-dis and FileCheck
+        run: |
+          for d in llvm/tools/llvm-dis llvm/utils/FileCheck; do
+            (cd "$d" && cmod build --release) || exit 1
+          done
+      - name: Check llvm-dis against CMake's llvm-dis
+        run: |
+          dis=llvm/tools/llvm-dis/build/release/llvm-dis
+          [ ! -f "$dis.exe" ] || dis=$dis.exe
+          cmod/dis-check.sh "$dis" llvm/lib/TargetParser/build/release/gen/include
+      - name: Upstream's Bitcode tests with llvm-dis and FileCheck
+        run: |
+          py=$(command -v python3 || command -v python)
+          # This bash, not System32's bash.exe (WSL) on Windows
+          CMOD_BASH=$(command -v cygpath >/dev/null && cygpath -w "$BASH" || echo "$BASH")
+          export CMOD_BASH
+          "$py" cmod/bitcode-tests.py llvm/test/Bitcode \
+            llvm/tools/llvm-dis/build/release llvm/utils/FileCheck/build/release
+      - name: A second build of llvm-dis does nothing
+        run: |
+          (cd llvm/tools/llvm-dis && cmod build --release) 2>&1 | tee second-dis.log
+          if grep -E "Compiled|Linked" second-dis.log; then exit 1; fi
       - name: Use llvm-tblgen as a host build dependency
         run: cmod/consumer.sh "$RUNNER_TEMP/consumer" ${{ matrix.compiler }}
       # As README.md shows: fetched by git, with consent, from a project

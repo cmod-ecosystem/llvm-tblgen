@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# lit's count: the input has exactly N lines
+[ "$(wc -l | tr -d " ")" = "$1" ]

@@ -19,7 +19,8 @@ llvm-project history.
 
 ## Contents
 
-The import has 850 files.
+The first import has 850 files; a second (911 files) adds what `llvm-dis` and
+`FileCheck` need, listed after this table.
 
 | Path | Files | What |
 |---|---|---|
@@ -33,6 +34,16 @@ The import has 850 files.
 | `llvm/include/llvm/MC`, `TargetParser`, `llvm-c` | 12 | The few headers outside those libraries that the build includes |
 | `llvm/lib/Target/AArch64/*.td` | 47 | Real backend input, used to check the built tool |
 | `cmake/`, `llvm/cmake/` | 63 | LLVM's CMake modules: where version numbers (`LLVMVersion.cmake`) and the `HAVE_*` configure checks (`config-ix.cmake`) come from. Reference only; cmod does not read them |
+
+The second import adds:
+
+| Path | Files | What |
+|---|---|---|
+| `llvm/lib/{TargetParser,BinaryFormat,Bitstream/Reader,Remarks,IR,Bitcode/Reader,FileCheck}` | 138 | LLVMTargetParser, LLVMBinaryFormat, LLVMBitstreamReader, LLVMRemarks, LLVMCore, LLVMBitReader, LLVMFileCheck |
+| `llvm/tools/llvm-dis`, `llvm/utils/FileCheck` | 4 | The two tools |
+| `llvm/include/llvm`, `llvm/include/llvm-c` | 209 | Headers their compiles read |
+| `llvm/lib/Target/{ARM,RISCV}/*.td` | 85 | Inputs of TargetParser's ARM, AArch64 and RISC-V tables |
+| `llvm/test/Bitcode` | 484 | Upstream's tests and `.bc` inputs, used to check the tools |
 
 The file list is the union of:
 
@@ -191,6 +202,38 @@ runs `cmod/check.sh`, and checks that a second build does nothing. It then runs
 `cmod/consumer.sh`: a new project uses `llvm-tblgen` as a host build dependency,
 as above but by path, generates `IntrinsicEnums.inc` with it, and prints values
 from it; a second build of that project does nothing either.
+
+## llvm-dis and FileCheck
+
+Each tool is a package of its own, built from its directory. Its libraries are
+packages under `llvm/lib`, and TargetParser generates its ARM, AArch64 and
+RISC-V tables with `llvm-min-tblgen`, built from this repository for the host:
+
+```sh
+(cd llvm/tools/llvm-dis && cmod build --release)
+(cd llvm/utils/FileCheck && cmod build --release)
+```
+
+`cmod/dis-check.sh` compares `llvm-dis`'s output for every `.bc` file in
+`llvm/test/Bitcode`, and the three generated tables, with those of the tools
+CMake builds from upstream 19.1.7 (`cmod/DIS-SHA256SUMS`); the 74 inputs
+upstream's tool rejects must be rejected too (`cmod/DIS-FAILS`). One input,
+`Inputs/PR23310.bc`, is not compared: upstream's own `llvm-dis` prints it
+differently from run to run.
+
+```sh
+cmod/dis-check.sh llvm/tools/llvm-dis/build/release/llvm-dis \
+    llvm/lib/TargetParser/build/release/gen/include
+```
+
+`cmod/bitcode-tests.py` runs upstream's `llvm/test/Bitcode` tests whose `RUN:`
+lines use only `llvm-dis`, `FileCheck`, `not` and `count`, as lit would (67 of
+them; the others need tools outside this repository):
+
+```sh
+python3 cmod/bitcode-tests.py llvm/test/Bitcode \
+    llvm/tools/llvm-dis/build/release llvm/utils/FileCheck/build/release
+```
 
 ## Checking the result
 
