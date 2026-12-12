@@ -1,0 +1,88 @@
+# LLVM 19.1.7 TargetParser, with the ARM, AArch64 and RISC-V tables llvm-min-tblgen generates
+[package]
+name = "llvm-targetparser"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+[dependencies]
+llvm-headers = { path = "../.." }
+llvm-support = { path = "../Support" }
+
+[build-dependencies]
+llvm-min-tblgen = { path = "../../utils/TableGen" }
+
+[build]
+type = "static-lib"
+sources = ["."]
+exclude = ["build/*"]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+]
+
+[target.'cfg(not(compiler = "msvc"))'.build]
+extra_flags = [
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+[target.'cfg(all(profile = "release", not(compiler = "msvc")))'.build]
+extra_flags = ["-O3"]
+
+# MSVC: the options CMake's MSVC build gives every LLVM C++ file
+# (HandleLLVMOptions.cmake, AddLLVM.cmake), less its warning options.
+# /EHs-c- and /GR- replace cmod's /EHsc. Release adds /Gw and /Ob2 to
+# cmod's /O2.
+[target.'cfg(compiler = "msvc")'.build]
+extra_flags = [
+    "/DWIN32",
+    "/D_WINDOWS",
+    "-DUNICODE",
+    "-D_UNICODE",
+    "-D_CRT_SECURE_NO_DEPRECATE",
+    "-D_CRT_SECURE_NO_WARNINGS",
+    "-D_CRT_NONSTDC_NO_DEPRECATE",
+    "-D_CRT_NONSTDC_NO_WARNINGS",
+    "-D_SCL_SECURE_NO_DEPRECATE",
+    "-D_SCL_SECURE_NO_WARNINGS",
+    "-D_HAS_EXCEPTIONS=0",
+    "/Zc:inline",
+    "/Zc:preprocessor",
+    "/Zc:__cplusplus",
+    "/Oi",
+    "/bigobj",
+    "/permissive-",
+    "/EHs-c-",
+    "/GR-",
+]
+
+[target.'cfg(all(profile = "release", compiler = "msvc"))'.build]
+extra_flags = ["/Gw", "/Ob2"]
+
+[[generate]]
+tool = "llvm-min-tblgen"
+args = ["-gen-arm-target-def", "-I", "{dep:llvm-headers}/lib/Target/ARM", "-I", "{dep:llvm-headers}/include/llvm/TargetParser", "-I", "{dep:llvm-headers}/include", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/ARM/ARM.td"]
+outputs = ["llvm/TargetParser/ARMTargetParserDef.inc"]
+depfile = true
+
+[[generate]]
+tool = "llvm-min-tblgen"
+args = ["-gen-arm-target-def", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include/llvm/TargetParser", "-I", "{dep:llvm-headers}/include", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
+outputs = ["llvm/TargetParser/AArch64TargetParserDef.inc"]
+depfile = true
+
+[[generate]]
+tool = "llvm-min-tblgen"
+args = ["-gen-riscv-target-def", "-I", "{dep:llvm-headers}/lib/Target/RISCV", "-I", "{dep:llvm-headers}/include/llvm/TargetParser", "-I", "{dep:llvm-headers}/include", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/RISCV/RISCV.td"]
+outputs = ["llvm/TargetParser/RISCVTargetParserDef.inc"]
+depfile = true
+
