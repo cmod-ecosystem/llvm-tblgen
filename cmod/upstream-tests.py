@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Run upstream's llvm/test/Bitcode tests that need only llvm-dis and
-FileCheck, as lit would: each RUN: line through a shell, with %s, %S, %p
-and %t substituted, and the tools from the given directories first on PATH.
+"""Run the upstream tests in an llvm/test directory that need only the
+tools this repository builds, as lit would: each RUN: line through a shell,
+with %s, %S, %p and %t substituted, and the tools from the given
+directories first on PATH. A test runs when every program its RUN: lines
+start is one of those tools (FileCheck, llvm-dis, llvm-as, ...: the
+programs in the tool directories), lit's `not` and `count` (cmod/), or
+grep; the others, and those with REQUIRES, UNSUPPORTED or XFAIL, are
+counted as not run.
 
-Usage: bitcode-tests.py <test-dir> <tool-dir>...
+Usage: upstream-tests.py <test-dir> <tool-dir>...
 Exits non-zero when any selected test fails, and lists them.
 
 The RUN lines go through bash: CMOD_BASH names it where `bash` on PATH is
@@ -12,7 +17,17 @@ Paths in them use forward slashes, which bash does not take for escapes.
 """
 import os, re, shutil, subprocess, sys, tempfile
 
-TOOLS = {"llvm-dis", "FileCheck", "not", "count"}
+# What a RUN: line may start besides the programs in the tool directories
+OTHERS = {"not", "count", "grep"}
+
+def tools(dirs):
+    found = set(OTHERS)
+    for d in dirs:
+        for name in os.listdir(d):
+            path = os.path.join(d, name)
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                found.add(name[:-4] if name.endswith(".exe") else name)
+    return found
 
 def run_lines(text):
     lines, cur = [], ""
@@ -44,6 +59,7 @@ def main():
     env = dict(os.environ)
     here = os.path.dirname(os.path.abspath(__file__))
     env["PATH"] = os.pathsep.join([os.path.abspath(d) for d in tool_dirs] + [here, env["PATH"]])
+    allowed = tools(tool_dirs)
     passed, failed, skipped = [], [], 0
     for name in sorted(os.listdir(test_dir)):
         if not name.endswith(".ll"):
@@ -54,7 +70,7 @@ def main():
             skipped += 1
             continue
         lines = run_lines(text)
-        if not lines or any(c not in TOOLS for l in lines for c in commands(l)):
+        if not lines or any(c not in allowed for l in lines for c in commands(l)):
             skipped += 1
             continue
         with tempfile.TemporaryDirectory() as tmp:
@@ -62,8 +78,11 @@ def main():
             for line in lines:
                 cmd = (line.replace("%s", path).replace("%S", test_dir).replace("%p", test_dir)
                            .replace("%t", tmp.replace("\\", "/") + "/t"))
+                # Output that is not text (bitcode written to stdout) is kept
+                # as replacement characters, for the failure report only.
                 r = subprocess.run([bash, "-o", "pipefail", "-c", cmd], env=env,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, errors="replace")
                 if r.returncode != 0:
                     ok = False
                     failed.append((name, cmd, r.stdout[-1500:]))
