@@ -179,7 +179,9 @@ jobs:
         run: |
           opt=llvm/tools/opt/build/release/opt
           [ ! -f "$opt.exe" ] || opt=$opt.exe
-          cmod/opt-check.sh "$opt"
+          cmod/opt-check.sh "$opt" \
+            llvm/lib/Target/AArch64/CommonTableGen/build/release/gen/include \
+            llvm/include/llvm/Frontend/OpenMP/build/release/gen/include
       - name: Upstream's tests with opt, llvm-as, llvm-dis, verify-uselistorder and FileCheck
         run: |
           py=$(command -v python3 || command -v python)

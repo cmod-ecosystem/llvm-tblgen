@@ -125,9 +125,10 @@ jobs:
         run: |
           opt=$RUNNER_TEMP/lpb/bin/opt
           [ ! -f "$opt.exe" ] || opt=$opt.exe
-          cmod/opt-check.sh --record "$opt"
+          b=$RUNNER_TEMP/lpb
+          cmod/opt-check.sh --record "$opt" "$b/lib/Target/AArch64" "$b/include"
           mkdir -p ref && cp cmod/OPT-SHA256SUMS cmod/OPT-FAILS ref/
-          cmod/opt-check.sh "$opt"
+          cmod/opt-check.sh "$opt" "$b/lib/Target/AArch64" "$b/include"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ matrix.artifact }}
