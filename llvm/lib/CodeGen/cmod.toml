@@ -1,0 +1,77 @@
+# LLVM 19.1.7 CodeGen (with LiveDebugValues)
+[package]
+name = "llvm-codegen"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+[dependencies]
+llvm-headers = { path = "../.." }
+llvm-analysis = { path = "../Analysis" }
+llvm-bitreader = { path = "../Bitcode/Reader" }
+llvm-bitwriter = { path = "../Bitcode/Writer" }
+llvm-codegentypes = { path = "../CodeGenTypes" }
+llvm-core = { path = "../IR" }
+llvm-mc = { path = "../MC" }
+llvm-objcarcopts = { path = "../Transforms/ObjCARC" }
+llvm-profiledata = { path = "../ProfileData" }
+llvm-scalaropts = { path = "../Transforms/Scalar" }
+llvm-support = { path = "../Support" }
+llvm-target = { path = "../Target" }
+llvm-targetparser = { path = "../TargetParser" }
+llvm-transformutils = { path = "../Transforms/Utils" }
+llvm-support-blake3 = { path = "../Support/BLAKE3" }
+llvm-intrinsics-gen = { path = "../../include/llvm/IR" }
+
+[build]
+type = "static-lib"
+sources = ["."]
+exclude = ["build/*", "AsmPrinter/*", "GlobalISel/*", "SelectionDAG/*"]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+]
+
+[target.'cfg(not(compiler = "msvc"))'.build]
+extra_flags = [
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+[target.'cfg(all(profile = "release", not(compiler = "msvc")))'.build]
+extra_flags = ["-O3"]
+
+# MSVC: the options CMake's MSVC build gives every LLVM C++ file
+# (HandleLLVMOptions.cmake, AddLLVM.cmake), less its warning options.
+# /EHs-c- and /GR- replace cmod's /EHsc. Release adds /Gw and /Ob2 to
+# cmod's /O2.
+[target.'cfg(compiler = "msvc")'.build]
+extra_flags = [
+    "/DWIN32",
+    "/D_WINDOWS",
+    "-DUNICODE",
+    "-D_UNICODE",
+    "-D_CRT_SECURE_NO_DEPRECATE",
+    "-D_CRT_SECURE_NO_WARNINGS",
+    "-D_CRT_NONSTDC_NO_DEPRECATE",
+    "-D_CRT_NONSTDC_NO_WARNINGS",
+    "-D_SCL_SECURE_NO_DEPRECATE",
+    "-D_SCL_SECURE_NO_WARNINGS",
+    "-D_HAS_EXCEPTIONS=0",
+    "/Zc:inline",
+    "/Zc:preprocessor",
+    "/Zc:__cplusplus",
+    "/Oi",
+    "/bigobj",
+    "/permissive-",
+    "/EHs-c-",
+    "/GR-",
+]
+
+[target.'cfg(all(profile = "release", compiler = "msvc"))'.build]
+extra_flags = ["/Gw", "/Ob2"]

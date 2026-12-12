@@ -116,7 +116,8 @@ jobs:
         # dependencies build with the root's.
         run: |
           for m in cmod.toml llvm/tools/llvm-dis/cmod.toml llvm/utils/FileCheck/cmod.toml \
-            llvm/tools/llvm-as/cmod.toml llvm/tools/verify-uselistorder/cmod.toml; do
+            llvm/tools/llvm-as/cmod.toml llvm/tools/verify-uselistorder/cmod.toml \
+            llvm/tools/opt/cmod.toml; do
             sed -i 's/^cxx_standard = "17"$/cxx_standard = "17"\ncompiler = "${{ matrix.compiler }}"/' "$m"
             grep -A2 '^\[toolchain\]' "$m"
           done
@@ -165,23 +166,43 @@ jobs:
           dis=llvm/tools/llvm-dis/build/release/llvm-dis
           [ ! -f "$as.exe" ] || { as=$as.exe; dis=$dis.exe; }
           cmod/as-check.sh "$as" "$dis"
-      - name: Upstream's Assembler, Bitcode, Verifier and Feature tests
-        run: |
-          py=$(command -v python3 || command -v python)
-          CMOD_BASH=$(command -v cygpath >/dev/null && cygpath -w "$BASH" || echo "$BASH")
-          export CMOD_BASH
-          fail=0
-          for t in Assembler Bitcode Verifier Feature; do
-            echo "== llvm/test/$t"
-            "$py" cmod/upstream-tests.py llvm/test/$t \
-              llvm/tools/llvm-as/build/release llvm/tools/llvm-dis/build/release \
-              llvm/tools/verify-uselistorder/build/release llvm/utils/FileCheck/build/release || fail=1
-          done
-          exit $fail
       - name: A second build of llvm-as does nothing
         run: |
           (cd llvm/tools/llvm-as && cmod build --release) 2>&1 | tee second-as.log
           if grep -E "Compiled|Linked" second-as.log; then exit 1; fi
+      # opt: CodeGen, Target, the Transforms libraries, Passes and the AArch64
+      # backend, whose tables this repository's llvm-tblgen generates, built
+      # for the host.
+      - name: Build opt
+        run: cd llvm/tools/opt && cmod build --release
+      - name: Check opt -O2 against CMake's opt
+        run: |
+          opt=llvm/tools/opt/build/release/opt
+          [ ! -f "$opt.exe" ] || opt=$opt.exe
+          g=llvm/lib/Target/AArch64/CommonTableGen
+          strings=$g/StringTables
+          [ "$RUNNER_OS" != Windows ] || strings=$g/StringTablesMSVC
+          cmod/opt-check.sh "$opt" llvm/include/llvm/Frontend/OpenMP/build/release/gen/include \
+            $g/build/release/gen/include $strings/build/release/gen/include
+      - name: Upstream's tests with opt, llvm-as, llvm-dis, verify-uselistorder and FileCheck
+        run: |
+          py=$(command -v python3 || command -v python)
+          # This bash, not System32's bash.exe (WSL) on Windows
+          CMOD_BASH=$(command -v cygpath >/dev/null && cygpath -w "$BASH" || echo "$BASH")
+          export CMOD_BASH
+          fail=0
+          for t in Assembler Bitcode Verifier Feature $(cd llvm/test && ls -d Transforms/*); do
+            echo "== llvm/test/$t"
+            "$py" cmod/upstream-tests.py "llvm/test/$t" \
+              llvm/tools/opt/build/release llvm/tools/llvm-as/build/release \
+              llvm/tools/llvm-dis/build/release llvm/tools/verify-uselistorder/build/release \
+              llvm/utils/FileCheck/build/release || fail=1
+          done
+          exit $fail
+      - name: A second build of opt does nothing
+        run: |
+          (cd llvm/tools/opt && cmod build --release) 2>&1 | tee second-opt.log
+          if grep -E "Compiled|Linked" second-opt.log; then exit 1; fi
       - name: Use llvm-tblgen as a host build dependency
         run: cmod/consumer.sh "$RUNNER_TEMP/consumer" ${{ matrix.compiler }}
       # As README.md shows: fetched by git, with consent, from a project

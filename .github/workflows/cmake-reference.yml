@@ -57,3 +57,84 @@ jobs:
         with:
           name: cmake-reference-msvc
           path: ref
+
+  # CMake's opt, configured as llvm/cmod.toml configures LLVM (AArch64 the
+  # only target; zlib, zstd and libxml2 off), on each platform the check
+  # runs on: the reference cmod/opt-check.sh compares cmod's opt with. opt
+  # folds calls to math functions with the host's own math library, so a
+  # few outputs differ from one platform's C library to another's; each
+  # platform's sums come from CMake's opt on that platform.
+  opt:
+    name: CMake opt, ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86-64
+            os: ubuntu-24.04
+            cc: clang-18
+            cxx: clang++-18
+            artifact: opt-linux
+          - name: macOS arm64
+            os: macos-latest
+            artifact: opt-macos
+          - name: Windows x86-64
+            os: windows-latest
+            cc: cl
+            cxx: cl
+            artifact: opt-windows
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        if: runner.os == 'Windows'
+      - name: Install the compiler
+        if: runner.os != 'Windows'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q clang-18 ninja-build
+            echo "CC=${{ matrix.cc }}" >> "$GITHUB_ENV"
+            echo "CXX=${{ matrix.cxx }}" >> "$GITHUB_ENV"
+          else
+            # Apple Clang: LLVM builds with it, and the reference does not
+            # depend on the compiler that builds it.
+            brew install ninja
+            echo "CC=clang" >> "$GITHUB_ENV"
+            echo "CXX=clang++" >> "$GITHUB_ENV"
+          fi
+      - name: Fetch llvm-project 19.1.7
+        run: |
+          src=$RUNNER_TEMP/lp
+          git -c core.autocrlf=false clone -q --depth 1 --branch llvmorg-19.1.7 \
+            --filter=blob:none --sparse https://github.com/llvm/llvm-project.git "$src"
+          cd "$src" && git -c core.autocrlf=false sparse-checkout set llvm cmake third-party
+          git rev-parse HEAD
+      - name: Configure
+        run: |
+          [ "$RUNNER_OS" != Windows ] || { export CC=cl CXX=cl; }
+          cmake -S "$RUNNER_TEMP/lp/llvm" -B "$RUNNER_TEMP/lpb" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+            -DLLVM_TARGETS_TO_BUILD=AArch64 -DLLVM_ENABLE_ZLIB=OFF \
+            -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_DIA_SDK=OFF \
+            -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
+            -DLLVM_INCLUDE_EXAMPLES=OFF
+      - name: Build opt
+        run: cmake --build "$RUNNER_TEMP/lpb" --target opt
+      - name: Record opt -O2's output
+        run: |
+          # A POSIX path: on Windows RUNNER_TEMP is D:\a\_temp
+          b=$(cd "$RUNNER_TEMP/lpb" && pwd)
+          opt=$b/bin/opt
+          [ ! -f "$opt.exe" ] || opt=$opt.exe
+          cmod/opt-check.sh --record "$opt" "$b/include" "$b/lib/Target/AArch64"
+          mkdir -p ref && cp cmod/OPT-SHA256SUMS cmod/OPT-FAILS ref/
+          cmod/opt-check.sh "$opt" "$b/include" "$b/lib/Target/AArch64"
+          cp "$b"/lib/Target/AArch64/AArch64Gen*.inc ref/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: ${{ matrix.artifact }}
+          path: ref
