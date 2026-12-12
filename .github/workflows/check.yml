@@ -149,6 +149,9 @@ jobs:
       - name: Upstream's Bitcode tests with llvm-dis and FileCheck
         run: |
           py=$(command -v python3 || command -v python)
+          # This bash, not System32's bash.exe (WSL) on Windows
+          CMOD_BASH=$(command -v cygpath >/dev/null && cygpath -w "$BASH" || echo "$BASH")
+          export CMOD_BASH
           "$py" cmod/bitcode-tests.py llvm/test/Bitcode \
             llvm/tools/llvm-dis/build/release llvm/utils/FileCheck/build/release
       - name: A second build of llvm-dis does nothing

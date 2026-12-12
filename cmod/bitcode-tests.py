@@ -5,8 +5,12 @@ and %t substituted, and the tools from the given directories first on PATH.
 
 Usage: bitcode-tests.py <test-dir> <tool-dir>...
 Exits non-zero when any selected test fails, and lists them.
+
+The RUN lines go through bash: CMOD_BASH names it where `bash` on PATH is
+another one (on Windows, System32's bash.exe starts WSL, not Git Bash).
+Paths in them use forward slashes, which bash does not take for escapes.
 """
-import os, re, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 
 TOOLS = {"llvm-dis", "FileCheck", "not", "count"}
 
@@ -35,7 +39,8 @@ def commands(line):
             yield words[0]
 
 def main():
-    test_dir, tool_dirs = sys.argv[1], sys.argv[2:]
+    test_dir, tool_dirs = sys.argv[1].replace("\\", "/").rstrip("/"), sys.argv[2:]
+    bash = os.environ.get("CMOD_BASH") or shutil.which("bash") or "bash"
     env = dict(os.environ)
     here = os.path.dirname(os.path.abspath(__file__))
     env["PATH"] = os.pathsep.join([os.path.abspath(d) for d in tool_dirs] + [here, env["PATH"]])
@@ -43,7 +48,7 @@ def main():
     for name in sorted(os.listdir(test_dir)):
         if not name.endswith(".ll"):
             continue
-        path = os.path.join(test_dir, name)
+        path = f"{test_dir}/{name}"
         text = open(path, encoding="utf-8", errors="replace").read()
         if re.search(r"^\s*;\s*(REQUIRES|UNSUPPORTED|XFAIL):", text, re.M):
             skipped += 1
@@ -56,8 +61,8 @@ def main():
             ok = True
             for line in lines:
                 cmd = (line.replace("%s", path).replace("%S", test_dir).replace("%p", test_dir)
-                           .replace("%t", os.path.join(tmp, "t")))
-                r = subprocess.run(["bash", "-o", "pipefail", "-c", cmd], env=env,
+                           .replace("%t", tmp.replace("\\", "/") + "/t"))
+                r = subprocess.run([bash, "-o", "pipefail", "-c", cmd], env=env,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                 if r.returncode != 0:
                     ok = False
