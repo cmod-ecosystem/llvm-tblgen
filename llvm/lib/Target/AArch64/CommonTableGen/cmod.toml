@@ -1,5 +1,5 @@
-# AArch64CommonTableGen (llvm/lib/Target/AArch64/CMakeLists.txt): the 20
-# tables llvm-tblgen writes from AArch64.td, one step for each of CMake's
+# AArch64CommonTableGen (llvm/lib/Target/AArch64/CMakeLists.txt): 16 of the
+# 20 tables llvm-tblgen writes from AArch64.td, one step for each of CMake's
 # tablegen() calls, in its order and with its arguments:
 #   llvm-tblgen <options> -I lib/Target/AArch64 -I include -I lib/Target
 #     lib/Target/AArch64/AArch64.td --write-if-changed -o <output> -d <output>.d
@@ -7,6 +7,16 @@
 # its content changed; so is -I build/include, because no .td file includes
 # a generated file. -omit-comments is CMake's for Release and MinSizeRel
 # builds (LLVM_OMIT_DAGISEL_COMMENTS); it is given in every profile here.
+#
+# The other four (AsmWriter, AsmWriter1, InstrInfo, RegisterInfo) hold string
+# tables, which CMake has llvm-tblgen write as arrays of characters when the
+# compiler is MSVC (--long-string-literals=0, cmake/modules/TableGen.cmake),
+# and as string literals otherwise. cmod cannot vary a step's arguments, or a
+# dependency, by compiler, so they are two packages, StringTables/ and
+# StringTablesMSVC/, and the AArch64 libraries depend on the one for their
+# target: StringTablesMSVC/ for Windows with the MSVC toolchain
+# (target_env = "msvc", as llvm/cmod.toml's Windows block), whose compilers,
+# cl and clang-cl, are those CMake's MSVC variable names.
 #
 # The tool is this repository's own llvm-tblgen, the root package, built for
 # the host. The AArch64 libraries include the tables by their bare names
@@ -36,20 +46,6 @@ tool = "llvm-tblgen"
 args = ["-gen-asm-matcher", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
 inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
 outputs = ["AArch64GenAsmMatcher.inc"]
-depfile = true
-
-[[generate]]
-tool = "llvm-tblgen"
-args = ["-gen-asm-writer", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
-inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
-outputs = ["AArch64GenAsmWriter.inc"]
-depfile = true
-
-[[generate]]
-tool = "llvm-tblgen"
-args = ["-gen-asm-writer", "-asmwriternum=1", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
-inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
-outputs = ["AArch64GenAsmWriter1.inc"]
 depfile = true
 
 [[generate]]
@@ -117,13 +113,6 @@ depfile = true
 
 [[generate]]
 tool = "llvm-tblgen"
-args = ["-gen-instr-info", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
-inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
-outputs = ["AArch64GenInstrInfo.inc"]
-depfile = true
-
-[[generate]]
-tool = "llvm-tblgen"
 args = ["-gen-emitter", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
 inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
 outputs = ["AArch64GenMCCodeEmitter.inc"]
@@ -141,13 +130,6 @@ tool = "llvm-tblgen"
 args = ["-gen-register-bank", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
 inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
 outputs = ["AArch64GenRegisterBank.inc"]
-depfile = true
-
-[[generate]]
-tool = "llvm-tblgen"
-args = ["-gen-register-info", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
-inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
-outputs = ["AArch64GenRegisterInfo.inc"]
 depfile = true
 
 [[generate]]

@@ -6,19 +6,23 @@
 # and the inputs the reference rejects must be rejected here too (two, on
 # which upstream's opt -O2 crashes; their own tests run one pass). The 20
 # AArch64 tables llvm-tblgen generated for the build (AArch64Gen*.inc, from
-# <aarch64 dir>) and OMP.h.inc and OMP.inc (from <include dir>/llvm/Frontend/
-# OpenMP) must be CMake's too.
+# the <aarch64 dir>s) and OMP.h.inc and OMP.inc (from <include dir>/llvm/
+# Frontend/OpenMP) must be CMake's too.
 #
-# opt folds calls to math functions (sin, pow, ...) with the host's own math
-# library, whose last bits differ from one C library to another, so the
-# reference is CMake's opt on the same platform
+# The reference is CMake's build on the same platform: opt folds calls to
+# math functions (sin, pow, ...) with the host's own math library, whose
+# last bits differ from one C library to another, and with MSVC CMake has
+# llvm-tblgen write string tables as arrays of characters
+# (--long-string-literals=0), which changes four AArch64 tables (see
+# llvm/lib/Target/AArch64/CommonTableGen/cmod.toml). The sums come from CMake
 # (.github/workflows/cmake-reference.yml): cmod/OPT-SHA256SUMS on Linux,
 # and on macOS and Windows the same sums with the lines of
 # cmod/OPT-SHA256SUMS.macos or cmod/OPT-SHA256SUMS.windows, where there is
 # one, in place of those for the same files.
 #
-# usage: cmod/opt-check.sh <opt> <aarch64 dir> <include dir> [<work dir>]
-#        cmod/opt-check.sh --record <opt> <aarch64 dir> <include dir>   (writes the sums)
+# usage: cmod/opt-check.sh <opt> <include dir> <aarch64 dir>...
+#        cmod/opt-check.sh --record <opt> <include dir> <aarch64 dir>...   (writes the sums)
+# OPT_CHECK_WORK names the work directory (default: a new one in TMPDIR).
 #
 # Runs from a directory where llvm/test is the repository's, with relative
 # paths, so outputs hold no absolute path (the module's source_filename).
@@ -27,20 +31,21 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 record=0
 [ "${1:-}" = --record ] && { record=1; shift; }
-[ $# -ge 3 ] || { echo "usage: $0 [--record] <opt> <aarch64 dir> <include dir> [<work dir>]" >&2; exit 2; }
-opt=$1; tables=$2; inc=$3
+[ $# -ge 3 ] || { echo "usage: $0 [--record] <opt> <include dir> <aarch64 dir>..." >&2; exit 2; }
+opt=$1; inc=$2; shift 2
 case $opt in /*) ;; *) opt=$(pwd)/$opt ;; esac
-case $tables in /*) ;; *) tables=$(pwd)/$tables ;; esac
 case $inc in /*) ;; *) inc=$(pwd)/$inc ;; esac
-work=${4:-$(mktemp -d "${TMPDIR:-/tmp}/opt-check.XXXXXX")}
+work=${OPT_CHECK_WORK:-$(mktemp -d "${TMPDIR:-/tmp}/opt-check.XXXXXX")}
 mkdir -p "$work/out" && work=$(cd "$work" && pwd) || exit 2
+for d in "$@"; do
+  cp "$d"/AArch64Gen*.inc "$work/out/" 2>/dev/null || { echo "FAIL  no AArch64Gen*.inc in $d"; exit 1; }
+done
 # Only llvm/test: Git Bash's ln -s copies, and llvm/ holds the build outputs
 rm -rf "$work/llvm" && mkdir "$work/llvm" && ln -s "$root/llvm/test" "$work/llvm/test" || exit 2
 cd "$work" || exit 2
 
-n=$(ls "$tables"/AArch64Gen*.inc 2>/dev/null | wc -l)
-[ "$n" -eq 20 ] || { echo "FAIL  $n AArch64Gen*.inc in $tables, not 20"; exit 1; }
-cp "$tables"/AArch64Gen*.inc out/ || exit 1
+n=$(ls out/AArch64Gen*.inc | wc -l)
+[ "$n" -eq 20 ] || { echo "FAIL  $n AArch64Gen*.inc, not 20"; exit 1; }
 for f in OMP.h.inc OMP.inc; do
   cp "$inc/llvm/Frontend/OpenMP/$f" out/ || { echo "FAIL  no $f in $inc/llvm/Frontend/OpenMP"; exit 1; }
 done

@@ -303,10 +303,14 @@ done
 `opt` links CodeGen, Target, the Transforms libraries, Passes and the AArch64
 backend, AArch64 being the only target this repository configures
 (`llvm/cmod.toml`). The backend's 20 tables (`AArch64Gen*.inc`) come from
-`llvm/lib/Target/AArch64/CommonTableGen`, a package with no sources that runs
+`llvm/lib/Target/AArch64/CommonTableGen`, packages with no sources that run
 this repository's own `llvm-tblgen`, built for the host, on `AArch64.td`, as
-CMake's `AArch64CommonTableGen` does; `OMP.h.inc` and `OMP.inc` come from
-`llvm/include/llvm/Frontend/OpenMP`, with `llvm-min-tblgen`:
+CMake's `AArch64CommonTableGen` does. Four of the tables hold string tables,
+which CMake has `llvm-tblgen` write as arrays of characters when the compiler
+is MSVC (`--long-string-literals=0`); they are in `CommonTableGen/StringTables`
+and, written that way, `CommonTableGen/StringTablesMSVC`, and the AArch64
+libraries use the second on Windows with the MSVC toolchain. `OMP.h.inc` and
+`OMP.inc` come from `llvm/include/llvm/Frontend/OpenMP`, with `llvm-min-tblgen`:
 
 ```sh
 (cd llvm/tools/opt && cmod build --release)
@@ -317,17 +321,21 @@ twelve `llvm/test/Transforms` directories and compares the output, the 20
 AArch64 tables and the two OpenMP ones with those of CMake's `opt` 19.1.7,
 configured the same way (`cmod/OPT-SHA256SUMS`, 1,630 outputs). The two
 inputs on which upstream's `opt -O2` crashes must fail here too
-(`cmod/OPT-FAILS`). `opt` folds calls to math functions with the host's own
-math library, whose last bits differ from one C library to another, so the
-reference on each platform is CMake's `opt` on that platform, recorded by
-`.github/workflows/cmake-reference.yml`. Linux x86-64 and arm64 give the same
-sums, and so does Windows; on macOS one output differs, a constant folded
-from a call to `tan`, and `cmod/OPT-SHA256SUMS.macos` gives macOS's sum for it:
+(`cmod/OPT-FAILS`). The reference on each platform is CMake's build on that
+platform, recorded by `.github/workflows/cmake-reference.yml`:
+
+- Linux x86-64 and arm64 give the same sums.
+- On macOS one output differs: `opt` folds calls to math functions with the
+  host's own math library, and Apple's `tan` differs from glibc's in the last
+  bit of one constant (`cmod/OPT-SHA256SUMS.macos`).
+- On Windows with MSVC the four string-table files differ
+  (`cmod/OPT-SHA256SUMS.windows`); `opt`'s output does not.
 
 ```sh
+g=llvm/lib/Target/AArch64/CommonTableGen
 cmod/opt-check.sh llvm/tools/opt/build/release/opt \
-    llvm/lib/Target/AArch64/CommonTableGen/build/release/gen/include \
-    llvm/include/llvm/Frontend/OpenMP/build/release/gen/include
+    llvm/include/llvm/Frontend/OpenMP/build/release/gen/include \
+    $g/build/release/gen/include $g/StringTables/build/release/gen/include
 ```
 
 With `opt` too, 2,573 of upstream's tests run and pass: 998 in Assembler,

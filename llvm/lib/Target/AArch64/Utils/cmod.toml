@@ -18,6 +18,14 @@ llvm-support-blake3 = { path = "../../../Support/BLAKE3" }
 llvm-intrinsics-gen = { path = "../../../../include/llvm/IR" }
 llvm-aarch64-commontablegen = { path = "../CommonTableGen" }
 
+# The four tables with string tables, written as CMake writes them for this
+# target: the MSVC toolchain's, or another (CommonTableGen/cmod.toml).
+[target.'cfg(not(all(windows, target_env = "msvc")))'.dependencies]
+llvm-aarch64-stringtables = { path = "../CommonTableGen/StringTables" }
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+llvm-aarch64-stringtables-msvc = { path = "../CommonTableGen/StringTablesMSVC" }
+
 [build]
 type = "static-lib"
 sources = ["."]

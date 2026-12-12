@@ -129,24 +129,10 @@ jobs:
           b=$(cd "$RUNNER_TEMP/lpb" && pwd)
           opt=$b/bin/opt
           [ ! -f "$opt.exe" ] || opt=$opt.exe
-          cmod/opt-check.sh --record "$opt" "$b/lib/Target/AArch64" "$b/include"
+          cmod/opt-check.sh --record "$opt" "$b/include" "$b/lib/Target/AArch64"
           mkdir -p ref && cp cmod/OPT-SHA256SUMS cmod/OPT-FAILS ref/
-          cmod/opt-check.sh "$opt" "$b/lib/Target/AArch64" "$b/include"
+          cmod/opt-check.sh "$opt" "$b/include" "$b/lib/Target/AArch64"
           cp "$b"/lib/Target/AArch64/AArch64Gen*.inc ref/
-      # Whether llvm-tblgen writes the same tables from run to run, here.
-      - name: Generate four AArch64 tables three times
-        run: |
-          b=$(cd "$RUNNER_TEMP/lpb" && pwd)
-          s=$(cd "$RUNNER_TEMP/lp/llvm" && pwd)
-          tg=$b/bin/llvm-tblgen
-          [ ! -f "$tg.exe" ] || tg=$tg.exe
-          for gen in -gen-register-info -gen-instr-info -gen-asm-writer; do
-            for i in 1 2 3; do
-              "$tg" $gen -I "$s/lib/Target/AArch64" -I "$s/include" -I "$s/lib/Target" \
-                "$s/lib/Target/AArch64/AArch64.td" -o "t$i.inc" || exit 1
-              echo "$gen run $i: $(tr -d '\r' < "t$i.inc" | shasum -a 256 2>/dev/null || tr -d '\r' < "t$i.inc" | sha256sum)"
-            done
-          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
