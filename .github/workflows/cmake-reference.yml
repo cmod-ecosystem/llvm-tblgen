@@ -99,9 +99,11 @@ jobs:
             echo "CC=${{ matrix.cc }}" >> "$GITHUB_ENV"
             echo "CXX=${{ matrix.cxx }}" >> "$GITHUB_ENV"
           else
-            brew install llvm ninja
-            echo "CC=$(brew --prefix llvm)/bin/clang" >> "$GITHUB_ENV"
-            echo "CXX=$(brew --prefix llvm)/bin/clang++" >> "$GITHUB_ENV"
+            # Apple Clang: LLVM builds with it, and the reference does not
+            # depend on the compiler that builds it.
+            brew install ninja
+            echo "CC=clang" >> "$GITHUB_ENV"
+            echo "CXX=clang++" >> "$GITHUB_ENV"
           fi
       - name: Fetch llvm-project 19.1.7
         run: |

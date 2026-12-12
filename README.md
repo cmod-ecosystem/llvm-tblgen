@@ -20,8 +20,9 @@ llvm-project history.
 ## Contents
 
 The first import has 850 files; a second (911 files) adds what `llvm-dis` and
-`FileCheck` need, and a third (1,898 files) what `llvm-as` and
-`verify-uselistorder` need. Both are listed after this table.
+`FileCheck` need, a third (1,898 files) what `llvm-as` and
+`verify-uselistorder` need, and a fourth (2,935 files) what `opt` needs. They are
+listed after this table.
 
 | Path | Files | What |
 |---|---|---|
@@ -56,10 +57,20 @@ The third import adds:
 | `llvm/include/llvm`, `llvm/include/llvm-c` | 519 | Headers their compiles read |
 | `llvm/test/{Assembler,Verifier,Feature}` | 925 | Upstream's tests, used to check the tools |
 
+The fourth import adds:
+
+| Path | Files | What |
+|---|---|---|
+| `llvm/lib/{CodeGen,Target,Transforms,Passes,Linker,IRPrinter,Extensions,Frontend}` | 684 | LLVMCodeGen (with LiveDebugValues), LLVMAsmPrinter, LLVMGlobalISel, LLVMSelectionDAG, LLVMTarget, the eleven Transforms libraries, LLVMPasses, LLVMLinker, LLVMIRPrinter, LLVMExtensions, LLVMFrontendOpenMP, LLVMFrontendOffloading |
+| `llvm/lib/Target/AArch64/{.,GISel,AsmParser,MCTargetDesc,TargetInfo,Utils}` | 111 | The AArch64 backend `opt` links (its `.td` files were in the first import) |
+| `llvm/tools/opt` | 5 | The tool, with LLVMOptDriver |
+| `llvm/include/llvm`, `llvm/include/llvm-c` | 521 | Headers their compiles read, and `.td` files table generation reads |
+| `llvm/test/Transforms/*` | 1,614 | The top-level tests of twelve directories, used to check the tool |
+
 The file list is the union of:
 
 - every file CMake reads when it builds `llvm-min-tblgen` and `llvm-tblgen` on macOS arm64,
-  and `llvm-as` on Linux, taken from Ninja's dependency records;
+  and `llvm-as` and `opt` on Linux, taken from Ninja's dependency records;
 - the extra BLAKE3 assembly files that Linux x86-64 builds;
 - the inputs used by the reference checks below;
 - whole library directories, where including all of a directory was cheap.
@@ -286,6 +297,40 @@ for t in Assembler Bitcode Verifier Feature; do
       llvm/tools/verify-uselistorder/build/release llvm/utils/FileCheck/build/release
 done
 ```
+
+## opt
+
+`opt` links CodeGen, Target, the Transforms libraries, Passes and the AArch64
+backend, AArch64 being the only target this repository configures
+(`llvm/cmod.toml`). The backend's 20 tables (`AArch64Gen*.inc`) come from
+`llvm/lib/Target/AArch64/CommonTableGen`, a package with no sources that runs
+this repository's own `llvm-tblgen`, built for the host, on `AArch64.td`, as
+CMake's `AArch64CommonTableGen` does; `OMP.h.inc` and `OMP.inc` come from
+`llvm/include/llvm/Frontend/OpenMP`, with `llvm-min-tblgen`:
+
+```sh
+(cd llvm/tools/opt && cmod build --release)
+```
+
+`cmod/opt-check.sh` runs `opt -O2 -S` on every `.ll` file at the top of the
+twelve `llvm/test/Transforms` directories and compares the output, the 20
+AArch64 tables and the two OpenMP ones with those of CMake's `opt` 19.1.7,
+configured the same way (`cmod/OPT-SHA256SUMS`, 1,630 outputs). The two
+inputs on which upstream's `opt -O2` crashes must fail here too
+(`cmod/OPT-FAILS`). `opt` folds calls to math functions with the host's own
+math library, whose last bits differ from one C library to another, so on
+macOS and Windows the reference is CMake's `opt` on that platform
+(`cmod/OPT-SHA256SUMS.macos`, `cmod/OPT-SHA256SUMS.windows`, the lines that
+differ from Linux), recorded by `.github/workflows/cmake-reference.yml`:
+
+```sh
+cmod/opt-check.sh llvm/tools/opt/build/release/opt \
+    llvm/lib/Target/AArch64/CommonTableGen/build/release/gen/include \
+    llvm/include/llvm/Frontend/OpenMP/build/release/gen/include
+```
+
+With `opt` too, 2,573 of upstream's tests run and pass: 998 in Assembler,
+Bitcode, Verifier and Feature, and 1,575 in the Transforms directories.
 
 ## Checking the result
 
