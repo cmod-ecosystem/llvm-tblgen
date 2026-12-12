@@ -1,9 +1,11 @@
 # llvm-tblgen for cmod
 
 This repository packages LLVM's `llvm-tblgen` code generator so it can be built with
-[cmod](https://github.com/satishbabariya/cmod). It contains only the part of LLVM 19.1.7
-needed to build the tool, so a git dependency on it clones a few MB instead of the whole
-llvm-project history.
+[cmod](https://github.com/satishbabariya/cmod), and with it `llvm-dis`, `FileCheck`,
+`llvm-as`, `verify-uselistorder` and `opt`. It contains only the part of LLVM 19.1.7 those
+tools need, and the upstream tests that check them. cmod clones a git dependency whole:
+for this repository that is about 21 MB to download and a 104 MB checkout of 6,700 files
+(18 MB of them tests), instead of the whole llvm-project history.
 
 - **Upstream:** [llvm-project](https://github.com/llvm/llvm-project) `llvmorg-19.1.7`,
   commit `cd708029e0b2869e80abe31ddb175f7c35361f90`.
