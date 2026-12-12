@@ -12,10 +12,10 @@
 # opt folds calls to math functions (sin, pow, ...) with the host's own math
 # library, whose last bits differ from one C library to another, so the
 # reference is CMake's opt on the same platform
-# (.github/workflows/cmake-reference.yml): cmod/OPT-SHA256SUMS on Linux
-# x86-64, and on macOS and Windows the same sums with the lines of
-# cmod/OPT-SHA256SUMS.macos and cmod/OPT-SHA256SUMS.windows in place of
-# those for the same files.
+# (.github/workflows/cmake-reference.yml): cmod/OPT-SHA256SUMS on Linux,
+# and on macOS and Windows the same sums with the lines of
+# cmod/OPT-SHA256SUMS.macos or cmod/OPT-SHA256SUMS.windows, where there is
+# one, in place of those for the same files.
 #
 # usage: cmod/opt-check.sh <opt> <aarch64 dir> <include dir> [<work dir>]
 #        cmod/opt-check.sh --record <opt> <aarch64 dir> <include dir>   (writes the sums)

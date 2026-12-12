@@ -125,9 +125,10 @@ jobs:
         run: cmake --build "$RUNNER_TEMP/lpb" --target opt
       - name: Record opt -O2's output
         run: |
-          opt=$RUNNER_TEMP/lpb/bin/opt
+          # A POSIX path: on Windows RUNNER_TEMP is D:\a\_temp
+          b=$(cd "$RUNNER_TEMP/lpb" && pwd)
+          opt=$b/bin/opt
           [ ! -f "$opt.exe" ] || opt=$opt.exe
-          b=$RUNNER_TEMP/lpb
           cmod/opt-check.sh --record "$opt" "$b/lib/Target/AArch64" "$b/include"
           mkdir -p ref && cp cmod/OPT-SHA256SUMS cmod/OPT-FAILS ref/
           cmod/opt-check.sh "$opt" "$b/lib/Target/AArch64" "$b/include"

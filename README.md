@@ -318,10 +318,11 @@ AArch64 tables and the two OpenMP ones with those of CMake's `opt` 19.1.7,
 configured the same way (`cmod/OPT-SHA256SUMS`, 1,630 outputs). The two
 inputs on which upstream's `opt -O2` crashes must fail here too
 (`cmod/OPT-FAILS`). `opt` folds calls to math functions with the host's own
-math library, whose last bits differ from one C library to another, so on
-macOS and Windows the reference is CMake's `opt` on that platform
-(`cmod/OPT-SHA256SUMS.macos`, `cmod/OPT-SHA256SUMS.windows`, the lines that
-differ from Linux), recorded by `.github/workflows/cmake-reference.yml`:
+math library, whose last bits differ from one C library to another, so the
+reference on each platform is CMake's `opt` on that platform, recorded by
+`.github/workflows/cmake-reference.yml`. Linux x86-64 and arm64 give the same
+sums, and so does Windows; on macOS one output differs, a constant folded
+from a call to `tan`, and `cmod/OPT-SHA256SUMS.macos` gives macOS's sum for it:
 
 ```sh
 cmod/opt-check.sh llvm/tools/opt/build/release/opt \
