@@ -1,0 +1,127 @@
+# LLVM 19.1.7 opt, with LLVMOptDriver (NewPMDriver.cpp, optdriver.cpp), which
+# CMake builds as a library of its own, compiled into the program.
+#
+# LLVM_LINK_COMPONENTS: AllTargetsAsmParsers, AllTargetsCodeGens,
+# AllTargetsDescs and AllTargetsInfos (the AArch64 libraries; AArch64 is the
+# only target, llvm/cmod.toml), AggressiveInstCombine, Analysis, AsmParser,
+# BitWriter, CFGuard, CodeGen, Core, Coroutines, Extensions, IPO, IRReader,
+# IRPrinter, InstCombine, Instrumentation, MC, ObjCARCOpts, Remarks,
+# ScalarOpts, Support, Target, TargetParser, TransformUtils, Vectorize and
+# Passes, and every library those use: cmod links only a binary's direct path
+# dependencies.
+[package]
+name = "opt"
+version = "19.1.7"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[toolchain]
+cxx_standard = "17"
+
+[dependencies]
+llvm-headers = { path = "../.." }
+llvm-passes = { path = "../../lib/Passes" }
+llvm-hipstdpar = { path = "../../lib/Transforms/HipStdPar" }
+llvm-irprinter = { path = "../../lib/IRPrinter" }
+llvm-extensions = { path = "../../lib/Extensions" }
+llvm-coroutines = { path = "../../lib/Transforms/Coroutines" }
+llvm-ipo = { path = "../../lib/Transforms/IPO" }
+llvm-instrumentation = { path = "../../lib/Transforms/Instrumentation" }
+llvm-linker = { path = "../../lib/Linker" }
+llvm-frontendopenmp = { path = "../../lib/Frontend/OpenMP" }
+llvm-frontendoffloading = { path = "../../lib/Frontend/Offloading" }
+llvm-aarch64codegen = { path = "../../lib/Target/AArch64" }
+llvm-vectorize = { path = "../../lib/Transforms/Vectorize" }
+llvm-globalisel = { path = "../../lib/CodeGen/GlobalISel" }
+llvm-selectiondag = { path = "../../lib/CodeGen/SelectionDAG" }
+llvm-cfguard = { path = "../../lib/Transforms/CFGuard" }
+llvm-asmprinter = { path = "../../lib/CodeGen/AsmPrinter" }
+llvm-codegen = { path = "../../lib/CodeGen" }
+llvm-target = { path = "../../lib/Target" }
+llvm-scalaropts = { path = "../../lib/Transforms/Scalar" }
+llvm-instcombine = { path = "../../lib/Transforms/InstCombine" }
+llvm-aggressiveinstcombine = { path = "../../lib/Transforms/AggressiveInstCombine" }
+llvm-objcarcopts = { path = "../../lib/Transforms/ObjCARC" }
+llvm-transformutils = { path = "../../lib/Transforms/Utils" }
+llvm-bitwriter = { path = "../../lib/Bitcode/Writer" }
+llvm-analysis = { path = "../../lib/Analysis" }
+llvm-profiledata = { path = "../../lib/ProfileData" }
+llvm-symbolize = { path = "../../lib/DebugInfo/Symbolize" }
+llvm-debuginfobtf = { path = "../../lib/DebugInfo/BTF" }
+llvm-debuginfopdb = { path = "../../lib/DebugInfo/PDB" }
+llvm-debuginfomsf = { path = "../../lib/DebugInfo/MSF" }
+llvm-debuginfodwarf = { path = "../../lib/DebugInfo/DWARF" }
+llvm-object = { path = "../../lib/Object" }
+llvm-textapi = { path = "../../lib/TextAPI" }
+llvm-irreader = { path = "../../lib/IRReader" }
+llvm-asmparser = { path = "../../lib/AsmParser" }
+llvm-bitreader = { path = "../../lib/Bitcode/Reader" }
+llvm-aarch64asmparser = { path = "../../lib/Target/AArch64/AsmParser" }
+llvm-mcparser = { path = "../../lib/MC/MCParser" }
+llvm-aarch64desc = { path = "../../lib/Target/AArch64/MCTargetDesc" }
+llvm-codegentypes = { path = "../../lib/CodeGenTypes" }
+llvm-aarch64utils = { path = "../../lib/Target/AArch64/Utils" }
+llvm-core = { path = "../../lib/IR" }
+llvm-remarks = { path = "../../lib/Remarks" }
+llvm-bitstreamreader = { path = "../../lib/Bitstream/Reader" }
+llvm-aarch64info = { path = "../../lib/Target/AArch64/TargetInfo" }
+llvm-mc = { path = "../../lib/MC" }
+llvm-debuginfocodeview = { path = "../../lib/DebugInfo/CodeView" }
+llvm-binaryformat = { path = "../../lib/BinaryFormat" }
+llvm-targetparser = { path = "../../lib/TargetParser" }
+llvm-support = { path = "../../lib/Support" }
+llvm-demangle = { path = "../../lib/Demangle" }
+llvm-support-blake3 = { path = "../../lib/Support/BLAKE3" }
+llvm-intrinsics-gen = { path = "../../include/llvm/IR" }
+llvm-omp-gen = { path = "../../include/llvm/Frontend/OpenMP" }
+llvm-aarch64-commontablegen = { path = "../../lib/Target/AArch64/CommonTableGen" }
+
+[build]
+type = "binary"
+sources = ["."]
+exclude = ["build/*"]
+extra_flags = [
+    "-D__STDC_CONSTANT_MACROS",
+    "-D__STDC_FORMAT_MACROS",
+    "-D__STDC_LIMIT_MACROS",
+]
+
+[target.'cfg(not(compiler = "msvc"))'.build]
+extra_flags = [
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-funwind-tables",
+    "-fvisibility-inlines-hidden",
+]
+
+[target.'cfg(all(profile = "release", not(compiler = "msvc")))'.build]
+extra_flags = ["-O3"]
+
+# MSVC: the options CMake's MSVC build gives every LLVM C++ file
+# (HandleLLVMOptions.cmake, AddLLVM.cmake), less its warning options.
+# /EHs-c- and /GR- replace cmod's /EHsc. Release adds /Gw and /Ob2 to
+# cmod's /O2.
+[target.'cfg(compiler = "msvc")'.build]
+extra_flags = [
+    "/DWIN32",
+    "/D_WINDOWS",
+    "-DUNICODE",
+    "-D_UNICODE",
+    "-D_CRT_SECURE_NO_DEPRECATE",
+    "-D_CRT_SECURE_NO_WARNINGS",
+    "-D_CRT_NONSTDC_NO_DEPRECATE",
+    "-D_CRT_NONSTDC_NO_WARNINGS",
+    "-D_SCL_SECURE_NO_DEPRECATE",
+    "-D_SCL_SECURE_NO_WARNINGS",
+    "-D_HAS_EXCEPTIONS=0",
+    "/Zc:inline",
+    "/Zc:preprocessor",
+    "/Zc:__cplusplus",
+    "/Oi",
+    "/bigobj",
+    "/permissive-",
+    "/EHs-c-",
+    "/GR-",
+]
+
+[target.'cfg(all(profile = "release", compiler = "msvc"))'.build]
+extra_flags = ["/Gw", "/Ob2"]

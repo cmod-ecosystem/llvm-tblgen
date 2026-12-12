@@ -1,0 +1,2 @@
+llvm/test/Transforms/LICM/sink-with-coroutine.ll
+llvm/test/Transforms/SCCP/issue59602-assume-like-call-users.ll

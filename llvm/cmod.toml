@@ -71,6 +71,15 @@ output = "llvm/Config/TargetExegesis.def"
 template = "cmod/VCSRevision.h.in"
 output = "llvm/Support/VCSRevision.h"
 
+# LLVM writes Extension.def from the list LLVM_STATIC_EXTENSIONS
+# (add_llvm_component_library's GEN_CONFIG, cmake/modules/AddLLVM.cmake),
+# not from a template, so this template is not upstream either:
+# cmod/Extension.def.in is what CMake writes when the list is empty, its
+# default. opt reads it, through lib/Extensions and lib/Passes.
+[[generate]]
+template = "cmod/Extension.def.in"
+output = "llvm/Support/Extension.def"
+
 # Every variable the templates use whose value does not depend on the
 # platform. Those that do are the POSIX values here; the Windows block
 # below replaces them. A platform with no block stops the build and names

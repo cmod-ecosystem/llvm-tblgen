@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the upstream tests in an llvm/test directory that need only the
 tools this repository builds, as lit would: each RUN: line through a shell,
-with %s, %S, %p and %t substituted, and the tools from the given
+with %s, %S, %p, %t and %llvmcheckext substituted, and the tools from the given
 directories first on PATH. A test runs when every program its RUN: lines
 start is one of those tools (FileCheck, llvm-dis, llvm-as, ...: the
 programs in the tool directories), lit's `not` and `count` (cmod/), or
@@ -76,8 +76,12 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             ok = True
             for line in lines:
+                # %t as lit names it, <dir>/<test>.tmp, which some tests
+                # check; %llvmcheckext as lit sets it when no extension is
+                # linked into the tools (LLVM_STATIC_EXTENSIONS is empty).
                 cmd = (line.replace("%s", path).replace("%S", test_dir).replace("%p", test_dir)
-                           .replace("%t", tmp.replace("\\", "/") + "/t"))
+                           .replace("%t", tmp.replace("\\", "/") + f"/{name}.tmp")
+                           .replace("%llvmcheckext", "CHECK-NOEXT"))
                 # Output that is not text (bitcode written to stdout) is kept
                 # as replacement characters, for the failure report only.
                 r = subprocess.run([bash, "-o", "pipefail", "-c", cmd], env=env,
