@@ -292,8 +292,12 @@ LLVM_PLUGIN_EXT = ".so"
 # (MSVC 14.52), as config-ix.cmake finds them. Every POSIX value above that
 # differs is replaced, so this block is long. BACKTRACE_HEADER is CMake's
 # default; HAVE_BACKTRACE is off, so nothing includes it. CMake leaves the
-# default triple empty on Windows, and finds the DIA SDK Visual Studio
-# installs; nothing this repository builds reads either.
+# default triple empty on Windows, which nothing this repository builds
+# reads. It finds the DIA SDK Visual Studio installs and turns
+# LLVM_ENABLE_DIA_SDK on; this repository turns it off
+# (-DLLVM_ENABLE_DIA_SDK=OFF, as .github/workflows/cmake-reference.yml
+# configures), so DebugInfo/PDB reads PDB files with its native reader only,
+# as it does on every other platform, and links nothing from the SDK.
 [target.'cfg(all(windows, target_env = "msvc"))'.configure]
 HAVE_BACKTRACE = false
 BACKTRACE_HEADER = "backtrace.h"
@@ -353,7 +357,6 @@ stricmp = "_stricmp"
 strdup = "_strdup"
 LLVM_ON_UNIX = false
 HAVE_SYSEXITS_H = false
-LLVM_ENABLE_DIA_SDK = true
 LLVM_ENABLE_PLUGINS = false
 
 # The native target (config-ix.cmake). LLVM_NATIVE_ARCH is set whether or

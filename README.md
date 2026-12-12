@@ -20,7 +20,8 @@ llvm-project history.
 ## Contents
 
 The first import has 850 files; a second (911 files) adds what `llvm-dis` and
-`FileCheck` need, listed after this table.
+`FileCheck` need, and a third (1,898 files) what `llvm-as` and
+`verify-uselistorder` need. Both are listed after this table.
 
 | Path | Files | What |
 |---|---|---|
@@ -45,10 +46,20 @@ The second import adds:
 | `llvm/lib/Target/{ARM,RISCV}/*.td` | 85 | Inputs of TargetParser's ARM, AArch64 and RISC-V tables |
 | `llvm/test/Bitcode` | 484 | Upstream's tests and `.bc` inputs, used to check the tools |
 
+The third import adds:
+
+| Path | Files | What |
+|---|---|---|
+| `llvm/lib/{AsmParser,Bitcode/Writer,IRReader,Analysis,Object,MC,MC/MCParser,TextAPI,ProfileData}` | 285 | LLVMAsmParser, LLVMBitWriter, LLVMIRReader, LLVMAnalysis, LLVMObject, LLVMMC, LLVMMCParser, LLVMTextAPI, LLVMProfileData |
+| `llvm/lib/DebugInfo/{DWARF,PDB,CodeView,MSF,BTF,Symbolize}` | 165 | The DebugInfo libraries ProfileData uses through Symbolize (PDB without `DIA/`) |
+| `llvm/tools/llvm-as`, `llvm/tools/verify-uselistorder` | 4 | The two tools |
+| `llvm/include/llvm`, `llvm/include/llvm-c` | 519 | Headers their compiles read |
+| `llvm/test/{Assembler,Verifier,Feature}` | 925 | Upstream's tests, used to check the tools |
+
 The file list is the union of:
 
 - every file CMake reads when it builds `llvm-min-tblgen` and `llvm-tblgen` on macOS arm64,
-  taken from Ninja's dependency records;
+  and `llvm-as` on Linux, taken from Ninja's dependency records;
 - the extra BLAKE3 assembly files that Linux x86-64 builds;
 - the inputs used by the reference checks below;
 - whole library directories, where including all of a directory was cheap.
@@ -226,13 +237,54 @@ cmod/dis-check.sh llvm/tools/llvm-dis/build/release/llvm-dis \
     llvm/lib/TargetParser/build/release/gen/include
 ```
 
-`cmod/bitcode-tests.py` runs upstream's `llvm/test/Bitcode` tests whose `RUN:`
-lines use only `llvm-dis`, `FileCheck`, `not` and `count`, as lit would (67 of
-them; the others need tools outside this repository):
+`cmod/upstream-tests.py` runs the tests of an `llvm/test` directory whose `RUN:`
+lines use only the tools in the directories it is given, `not`, `count` and
+`grep`, as lit would. With `llvm-dis` and `FileCheck`, 67 of `llvm/test/Bitcode`'s
+tests run; the others need tools outside this repository:
 
 ```sh
-python3 cmod/bitcode-tests.py llvm/test/Bitcode \
+python3 cmod/upstream-tests.py llvm/test/Bitcode \
     llvm/tools/llvm-dis/build/release llvm/utils/FileCheck/build/release
+```
+
+## llvm-as and verify-uselistorder
+
+Two more tools, built the same way. Their libraries are AsmParser, BitWriter,
+IRReader, Analysis, Object, MC, MCParser, TextAPI, ProfileData, and the
+DebugInfo libraries (DWARF, PDB, CodeView, MSF, BTF and Symbolize) that
+ProfileData uses:
+
+```sh
+(cd llvm/tools/llvm-as && cmod build --release)
+(cd llvm/tools/verify-uselistorder && cmod build --release)
+```
+
+On Windows, CMake finds the DIA SDK Visual Studio installs and builds
+DebugInfo/PDB with it; this repository turns it off (`LLVM_ENABLE_DIA_SDK`, as
+`-DLLVM_ENABLE_DIA_SDK=OFF` would), so PDB files are read with LLVM's native
+reader, as on every other platform.
+
+`cmod/as-check.sh` runs `llvm-as` on every `.ll` file in `llvm/test/Assembler`,
+`Bitcode`, `Verifier` and `Feature`. The bitcode it writes must be byte for
+byte what CMake's `llvm-as` 19.1.7 writes, and `llvm-dis` must print it as
+CMake's `llvm-dis` prints that tool's bitcode (`cmod/AS-SHA256SUMS`, 1,236
+outputs). The 567 inputs upstream's tool rejects, the invalid IR the Verifier
+and Assembler tests feed it, must be rejected too (`cmod/AS-FAILS`):
+
+```sh
+cmod/as-check.sh llvm/tools/llvm-as/build/release/llvm-as \
+    llvm/tools/llvm-dis/build/release/llvm-dis
+```
+
+With all four tools, 855 of upstream's tests in those directories run and
+pass: 442 in Assembler, 173 in Bitcode, 227 in Verifier and 13 in Feature.
+
+```sh
+for t in Assembler Bitcode Verifier Feature; do
+  python3 cmod/upstream-tests.py llvm/test/$t \
+      llvm/tools/llvm-as/build/release llvm/tools/llvm-dis/build/release \
+      llvm/tools/verify-uselistorder/build/release llvm/utils/FileCheck/build/release
+done
 ```
 
 ## Checking the result
