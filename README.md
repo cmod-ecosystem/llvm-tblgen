@@ -309,9 +309,11 @@ backend, AArch64 being the only target this repository configures
 this repository's own `llvm-tblgen`, built for the host, on `AArch64.td`, as
 CMake's `AArch64CommonTableGen` does. Four of the tables hold string tables,
 which CMake has `llvm-tblgen` write as arrays of characters when the compiler
-is MSVC (`--long-string-literals=0`); they are in `CommonTableGen/StringTables`
-and, written that way, `CommonTableGen/StringTablesMSVC`, and the AArch64
-libraries use the second on Windows with the MSVC toolchain. `OMP.h.inc` and
+is MSVC (`--long-string-literals=0`). Their steps are in two
+`[[target.'cfg(...)'.generate]]` blocks, one for MSVC and one for every other
+compiler, so they need cmod 0.1.0-alpha.18 or later: an older cmod ignores the
+blocks, and the first compile that includes one of the four tables fails.
+`OMP.h.inc` and
 `OMP.inc` come from `llvm/include/llvm/Frontend/OpenMP`, with `llvm-min-tblgen`:
 
 ```sh
@@ -337,7 +339,7 @@ platform, recorded by `.github/workflows/cmake-reference.yml`:
 g=llvm/lib/Target/AArch64/CommonTableGen
 cmod/opt-check.sh llvm/tools/opt/build/release/opt \
     llvm/include/llvm/Frontend/OpenMP/build/release/gen/include \
-    $g/build/release/gen/include $g/StringTables/build/release/gen/include
+    $g/build/release/gen/include
 ```
 
 With `opt` too, 2,573 of upstream's tests run and pass: 998 in Assembler,

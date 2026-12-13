@@ -10,13 +10,10 @@
 #
 # The other four (AsmWriter, AsmWriter1, InstrInfo, RegisterInfo) hold string
 # tables, which CMake has llvm-tblgen write as arrays of characters when the
-# compiler is MSVC (--long-string-literals=0, cmake/modules/TableGen.cmake),
-# and as string literals otherwise. cmod cannot vary a step's arguments, or a
-# dependency, by compiler, so they are two packages, StringTables/ and
-# StringTablesMSVC/, and the AArch64 libraries depend on the one for their
-# target: StringTablesMSVC/ for Windows with the MSVC toolchain
-# (target_env = "msvc", as llvm/cmod.toml's Windows block), whose compilers,
-# cl and clang-cl, are those CMake's MSVC variable names.
+# compiler is MSVC (--long-string-literals=0, cmake/modules/TableGen.cmake;
+# MSVC limits a string literal to 65,535 bytes), and as string literals
+# otherwise. They are the two [target] blocks at the end, one for each
+# (cmod 0.1.0-alpha.18 or later).
 #
 # The tool is this repository's own llvm-tblgen, the root package, built for
 # the host. The AArch64 libraries include the tables by their bare names
@@ -151,4 +148,62 @@ tool = "llvm-tblgen"
 args = ["-gen-exegesis", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
 inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
 outputs = ["AArch64GenExegesis.inc"]
+depfile = true
+
+# String literals, with every compiler but MSVC.
+[[target.'cfg(not(compiler = "msvc"))'.generate]]
+tool = "llvm-tblgen"
+args = ["-gen-asm-writer", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
+outputs = ["AArch64GenAsmWriter.inc"]
+depfile = true
+
+[[target.'cfg(not(compiler = "msvc"))'.generate]]
+tool = "llvm-tblgen"
+args = ["-gen-asm-writer", "-asmwriternum=1", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
+outputs = ["AArch64GenAsmWriter1.inc"]
+depfile = true
+
+[[target.'cfg(not(compiler = "msvc"))'.generate]]
+tool = "llvm-tblgen"
+args = ["-gen-instr-info", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
+outputs = ["AArch64GenInstrInfo.inc"]
+depfile = true
+
+[[target.'cfg(not(compiler = "msvc"))'.generate]]
+tool = "llvm-tblgen"
+args = ["-gen-register-info", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
+outputs = ["AArch64GenRegisterInfo.inc"]
+depfile = true
+
+# Arrays of characters, with MSVC.
+[[target.'cfg(compiler = "msvc")'.generate]]
+tool = "llvm-tblgen"
+args = ["--long-string-literals=0", "-gen-asm-writer", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
+outputs = ["AArch64GenAsmWriter.inc"]
+depfile = true
+
+[[target.'cfg(compiler = "msvc")'.generate]]
+tool = "llvm-tblgen"
+args = ["--long-string-literals=0", "-gen-asm-writer", "-asmwriternum=1", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
+outputs = ["AArch64GenAsmWriter1.inc"]
+depfile = true
+
+[[target.'cfg(compiler = "msvc")'.generate]]
+tool = "llvm-tblgen"
+args = ["--long-string-literals=0", "-gen-instr-info", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
+outputs = ["AArch64GenInstrInfo.inc"]
+depfile = true
+
+[[target.'cfg(compiler = "msvc")'.generate]]
+tool = "llvm-tblgen"
+args = ["--long-string-literals=0", "-gen-register-info", "-I", "{dep:llvm-headers}/lib/Target/AArch64", "-I", "{dep:llvm-headers}/include", "-I", "{dep:llvm-headers}/lib/Target", "{input}", "-o", "{output}", "-d", "{depfile}"]
+inputs = ["{dep:llvm-headers}/lib/Target/AArch64/AArch64.td"]
+outputs = ["AArch64GenRegisterInfo.inc"]
 depfile = true
